@@ -1,0 +1,1346 @@
+{
+  "schema_version": 1,
+  "as_of_date": "2026-11-28",
+  "purpose": "Research backlog only, not executable gateway configuration.",
+  "record_count": 80,
+  "counts_by_category": {
+    "repository_or_owner_feed": 27,
+    "public_site_or_feed": 30,
+    "account_product_or_trial": 23
+  },
+  "record_count_is_not_independent_provider_count": true,
+  "all_candidates_disabled": true,
+  "report": "FREE-PROXY-CHANNELS-2026-11-28.md",
+  "evidence_files": [
+    "free-proxy-endpoint-checks-2026-11-28.json",
+    "free-proxy-github-metadata-2026-11-28.json",
+    "free-proxy-primary-excerpts-2026-11-28.json"
+  ],
+  "scope_note": "Supplementary API, cloud and historical dataset tables remain in the report. Trial and recurring allowances must be read with their evidence; they are not additive.",
+  "candidates": [
+    {
+      "id": "G01",
+      "name": "Proxifly",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://github.com/proxifly/free-proxy-list"
+      ],
+      "evidence_summary": "H URI 5,849 行，S5 URI 5,792 行；HTTPS 文件另有 888 个 `https://` URI。作者称每 5 分钟更新",
+      "integration_recommendation": "可接 H/S4/S5 URI；当前解析器拒绝 `https://`。仓库 GPL-3.0，代码复用与数据使用分别审查",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 53
+    },
+    {
+      "id": "G02",
+      "name": "IPLocate",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "first",
+      "evidence_urls": [
+        "https://github.com/iplocate/free-proxy-list"
+      ],
+      "evidence_summary": "H 裸地址 782、S5 503；混合文件 1,450 行含 31 个 `https://`；作者称 30 分钟更新",
+      "integration_recommendation": "P1：协议分文件；仓库 MIT",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 54
+    },
+    {
+      "id": "G03",
+      "name": "TheSpeedX",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://github.com/TheSpeedX/PROXY-List"
+      ],
+      "evidence_summary": "H 2,525、S5 2,186；仓库推送 11-28。README 仍引用旧名 `SOCKS-List`",
+      "integration_recommendation": "P2：使用已验证的 `PROXY-List` 路径；缺少明确仓库许可证，保留原作者说明",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 55
+    },
+    {
+      "id": "G04",
+      "name": "hookzof",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://github.com/hookzof/socks5_list"
+      ],
+      "evidence_summary": "`proxy.txt` 裸地址 5,792；README 明示 SOCKS5",
+      "integration_recommendation": "P2：文件名虽为 proxy.txt，但完整 URL 的 socks5_list 包含 socks5，现有逻辑会识别为 S5；与 G01 S5 本次集合相同",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 56
+    },
+    {
+      "id": "G05",
+      "name": "mmpx12",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://github.com/mmpx12/proxy-list"
+      ],
+      "evidence_summary": "H 440、S5 279 个严格地址行，文件另有标头；作者称小时更新",
+      "integration_recommendation": "P2：只取对应协议文件；不要把 `tor-exit-nodes.txt` 当代理节点列表",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 57
+    },
+    {
+      "id": "G06",
+      "name": "vakhov",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://github.com/vakhov/fresh-proxy-list"
+      ],
+      "evidence_summary": "H 528 行，其中本机公网判定 524；S5 21 行；作者称 5—20 分钟更新",
+      "integration_recommendation": "P2：本次 H 公网集合完全被 G01 包含，先测净新增；仓库 MIT",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 58
+    },
+    {
+      "id": "G07",
+      "name": "Thordata",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "next",
+      "evidence_urls": [
+        "https://github.com/Thordata/awesome-free-proxy-list"
+      ],
+      "evidence_summary": "H 77 行、`top-trusted.txt` 15 行；README 有历史和匿名度元数据；源表包括 TheSpeedX、monosans、clarketm、hookzof 等",
+      "integration_recommendation": "P1/P2：优先分协议；`top-trusted.txt` 是无协议裸地址，不能全部当 HTTP；作者的 trusted 不能替代本项目验证",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 59
+    },
+    {
+      "id": "G08",
+      "name": "HProxy",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://github.com/hproxy-com/free-proxy-list"
+      ],
+      "evidence_summary": "H 2,181、S5 477；无账号；仓库称每天多次更新，网站更频繁；聚合 100 多个公开源是作者声明",
+      "integration_recommendation": "P2：分协议 TXT；其 API JSON 非 Geonode 格式的保证；不是独立库存证明",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 60
+    },
+    {
+      "id": "G09",
+      "name": "KangProxy",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://github.com/officialputuid/KangProxy"
+      ],
+      "evidence_summary": "H 2,159 行中 2,158 严格地址；S5 697 行中 664 严格 IPv4 地址，其余不匹配本轮严格格式",
+      "integration_recommendation": "P2：须跳过非匹配行并分析原因，不把所有非匹配行都称垃圾；许可未确立",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 61
+    },
+    {
+      "id": "G10",
+      "name": "VPSLab",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://github.com/VPSLabCloud/VPSLab-Free-Proxy-List"
+      ],
+      "evidence_summary": "`http_elite.txt` 173、S5 437；作者称每 15 分钟更新",
+      "integration_recommendation": "P2：Elite 子集可作采集预筛，匿名度仍复检；仓库许可未知",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 62
+    },
+    {
+      "id": "G11",
+      "name": "maximilianfeix",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "first",
+      "evidence_urls": [
+        "https://github.com/maximilianfeix/free-proxy-list",
+        "https://github.com/maximilianfeix/proxy-scraper"
+      ],
+      "evidence_summary": "H 219 行；stable 71 行为 H/S4/S5 URI；[工具仓库](https://github.com/maximilianfeix/proxy-scraper) 指向同一数据",
+      "integration_recommendation": "P1：按协议/稳定子集比较；不要把站点、数据分支和两个仓库算成不同来源",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 63
+    },
+    {
+      "id": "G12",
+      "name": "Litport",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "first",
+      "evidence_urls": [
+        "https://github.com/litportnet/free-proxy-list"
+      ],
+      "evidence_summary": "`live` H 1,385、S5 363；stable 894 个 H/S4/S5 URI；main 为日快照，live 约 5 分钟；数据 CC0、代码 MIT",
+      "integration_recommendation": "P1：使用 live 分支；作者要求轮询最多每 5 分钟一次并使用条件请求",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 64
+    },
+    {
+      "id": "G13",
+      "name": "Proxmint",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "next",
+      "evidence_urls": [
+        "https://github.com/proxmint/free-proxy-list"
+      ],
+      "evidence_summary": "H 550、S5 143；作者称每 30 分钟验证；CC BY 4.0 数据署名要求",
+      "integration_recommendation": "P1/P2：分协议 TXT，保留来源与署名",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 65
+    },
+    {
+      "id": "G14",
+      "name": "Proxio",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "next",
+      "evidence_urls": [
+        "https://github.com/proxio-io/proxy-list"
+      ],
+      "evidence_summary": "H 5,934、S5 846；作者称 20 分钟镜像、约 5 分钟节点测试；数据 CC BY 4.0，代码 MIT",
+      "integration_recommendation": "P1/P2：分协议 TXT；署名链接指向 proxio.io",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 66
+    },
+    {
+      "id": "G15",
+      "name": "Databay",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://github.com/databay-labs/free-proxy-list"
+      ],
+      "evidence_summary": "H 6,903 行，但 API 元数据最后推送为 2026-10-19",
+      "integration_recommendation": "HOLD：可下载但不能当持续刷新来源；仓库 MIT",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 67
+    },
+    {
+      "id": "G16",
+      "name": "Zaeem20",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://github.com/Zaeem20/FREE_PROXIES_LIST"
+      ],
+      "evidence_summary": "H 82 行；最后推送 2026-11-14",
+      "integration_recommendation": "HOLD/低优先：先复查内容更新，不能仅因有文件就宣称实时",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 68
+    },
+    {
+      "id": "G17",
+      "name": "Dahono",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://github.com/Dahono-com/free-proxy-list",
+        "https://router.dahono.com/api/proxy/free?country=ID&protocol=socks5&format=txt&limit=100"
+      ],
+      "evidence_summary": "S5 477；作者文档还有[公开 API](https://router.dahono.com/api/proxy/free?country=ID&protocol=socks5&format=txt&limit=100)，声明 30 请求/分钟；API 本轮未调用",
+      "integration_recommendation": "去重后再评估：本轮 S5 地址集合与 G08 相同；不据此断言法律主体相同",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 69
+    },
+    {
+      "id": "G18",
+      "name": "FusionProxies",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://github.com/FusionProxies/free-proxy-list"
+      ],
+      "evidence_summary": "H 3,439 行；明确仅合并 5 个来源，不做节点测试；JSON 保留上游来源",
+      "integration_recommendation": "P2 聚合替代：用其来源元数据评估新增，不能把多个上游重复算供给",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 70
+    },
+    {
+      "id": "G19",
+      "name": "proxy-free",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://github.com/proxy-free/free-proxy-list"
+      ],
+      "evidence_summary": "H 636 行；仓库当日推送；无明确许可元数据",
+      "integration_recommendation": "P2/观察：先核查数据来源与使用约定",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 71
+    },
+    {
+      "id": "G20",
+      "name": "MADEVAL",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://github.com/MADEVAL/free-proxy-list"
+      ],
+      "evidence_summary": "`http.txt` 返回 200，但响应读取至 2,097,153 字节仍超项目 2 MiB 上限；未取得全量格式统计",
+      "integration_recommendation": "HOLD：不能只加 URL；需要供应方小文件/分页，不应为它全局放宽限制",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 72
+    },
+    {
+      "id": "G21",
+      "name": "GProxy",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://github.com/gproxynet/free-proxy-list"
+      ],
+      "evidence_summary": "`http.txt` 返回 200、0 字节；仓库有当日推送",
+      "integration_recommendation": "HOLD：空文件不入可用候选；仓库更新不代表列表有内容",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 73
+    },
+    {
+      "id": "G22",
+      "name": "jetkai",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://github.com/jetkai/proxy-list"
+      ],
+      "evidence_summary": "最后推送 2023-04-15；仓库未标 archived",
+      "integration_recommendation": "排除当前供给；保留历史参考",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 74
+    },
+    {
+      "id": "G23",
+      "name": "ShiftyTR",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://github.com/ShiftyTR/Proxy-List"
+      ],
+      "evidence_summary": "最后推送 2023-08-11",
+      "integration_recommendation": "排除当前供给",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 75
+    },
+    {
+      "id": "G24",
+      "name": "MuRongPIG",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://github.com/MuRongPIG/Proxy-Master"
+      ],
+      "evidence_summary": "最后推送 2025-08-20，GPL-3.0",
+      "integration_recommendation": "HOLD：待恢复持续更新后复查",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 76
+    },
+    {
+      "id": "G25",
+      "name": "proxy4parsing",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://github.com/proxy4parsing/proxy-list"
+      ],
+      "evidence_summary": "最后推送 2024-04-27",
+      "integration_recommendation": "排除当前供给；不采集仓库里用途不明的 keys 文件",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 77
+    },
+    {
+      "id": "G26",
+      "name": "Moleway 候选",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://github.com/Moleway/Free-Proxy-List"
+      ],
+      "evidence_summary": "GitHub REST 返回 404",
+      "integration_recommendation": "HOLD：名称/迁移路径未证实，不编造 raw 链接",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 78
+    },
+    {
+      "id": "G27",
+      "name": "GetFreeProxy / gfpcom",
+      "category": "repository_or_owner_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://github.com/gfpcom/free-proxy-list"
+      ],
+      "evidence_summary": "README 指向 wiki 的 HTTP/SOCKS URI 文件，也混有 VMess/VLESS/SS/Trojan 等；更新说明同时出现 30 分钟与小时",
+      "integration_recommendation": "P3：只考虑 H/S4/S5 子集；体量声明非常大，未下载验证且可能超 2 MiB；不能整包导入",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 79
+    },
+    {
+      "id": "W01",
+      "name": "ProxyScrape 列表",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "first",
+      "evidence_urls": [
+        "https://proxyscrape.com/free-proxy-list",
+        "https://docs.proxyscrape.com/api-reference/public-api/get-proxy-list"
+      ],
+      "evidence_summary": "免认证公开列表；H/S4/S5，HTTP 的 HTTPS 能力用 ssl 参数。实取协议 URI 1,430 行；Last-Modified 为 11-28。官网与 API 文档的 request 拼写不同",
+      "integration_recommendation": "P1；固定 `displayproxies` 或验证过的 `display_proxies` 契约，`limit` 最大 2,000、分页用 skip；GitHub 镜像归同一 W01",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 117
+    },
+    {
+      "id": "W02",
+      "name": "ProxySpace",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "next",
+      "evidence_urls": [
+        "https://proxyspace.pro/",
+        "https://proxyspace.pro/http.txt",
+        "https://proxyspace.pro/socks5.txt"
+      ],
+      "evidence_summary": "裸地址分别 4,458 / 8,161 行；作者称聚合 21 源、20 分钟更新，明确不活检；无账号/key",
+      "integration_recommendation": "P1/P2 发现源；HTTPS/S4 文件由官网确认但本次未分别下载；去重和强质检必需",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 118
+    },
+    {
+      "id": "W03",
+      "name": "Spys.one",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "next",
+      "evidence_urls": [
+        "https://spys.one/en/",
+        "https://spys.me/proxy.txt",
+        "https://spys.me/socks.txt",
+        "https://spys.me/robots.txt"
+      ],
+      "evidence_summary": "两个文件各声明 400 条，含国家/匿名度/SSL 等列；11-28 更新，小时刷新；[robots](https://spys.me/robots.txt) 声明 Crawl-delay 10",
+      "integration_recommendation": "P1/P2 TXT；HTTP 文件可取首 token，但保留标志需适配。`socks.txt` 页脚明示 S5，不能靠 URL 猜协议",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 119
+    },
+    {
+      "id": "W04",
+      "name": "89ip",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://www.89ip.cn/",
+        "https://www.89ip.cn/ti.html",
+        "https://www.89ip.cn/tqdl.html?num=10"
+      ],
+      "evidence_summary": "无登录获取到 10 个 IP:port，但响应为 HTML/广告脚本，非纯 TXT；列表有 11-28 时间；每行协议不明确",
+      "integration_recommendation": "P2：限定结果容器提取；协议需验证；速率/再分发规则未知",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 120
+    },
+    {
+      "id": "W05",
+      "name": "快代理 inha",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://www.kuaidaili.com/free/inha/",
+        "https://www.kuaidaili.com/free/intr/",
+        "https://www.kuaidaili.com/contract/"
+      ],
+      "evidence_summary": "两个公开 HTML 路径有 11-28 验证时间；不能把 `/free/` 下私密/过期产品当公开实时列表；免费批量 API 未证实",
+      "integration_recommendation": "P2：特定公开页面及有界分页；重售/多租户用法需核实",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 121
+    },
+    {
+      "id": "W06",
+      "name": "IP3366",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "http://www.ip3366.net/free/",
+        "http://www.ip3366.net/free/?stype=1"
+      ],
+      "evidence_summary": "HTTP 页面成功，HTTPS TLS 失败；GB18030 解码；表格有类型和最近验证日期 11-28",
+      "integration_recommendation": "P2 条件项：明确接受来源 HTTP 传输时才接；不要关闭 TLS 校验强行抓 HTTPS",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 122
+    },
+    {
+      "id": "W07",
+      "name": "站大爷国内",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://www.zdaye.com/free/",
+        "https://www.zdaye.com/free_haiwai/",
+        "https://www.zdaye.com/doc/api/FreeProxy_get"
+      ],
+      "evidence_summary": "公开 HTML 有 11-28 行，H/HTTPS/S4/S5；API 申请页要求登录，API host 在文档中被掩码；参数 app_id/api 描述不一致",
+      "integration_recommendation": "P2 HTML；API HOLD。文档写单次最多 100 条、建议间隔 10s、最低 1s，但无完整匿名可调用端点",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 123
+    },
+    {
+      "id": "W08",
+      "name": "ProxyDB",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://proxydb.net/"
+      ],
+      "evidence_summary": "HTML 表格含 H/HTTPS/S5 与 offset 分页；最近检查约 1 小时—1 天；extractor 是粘贴提取工具",
+      "integration_recommendation": "P2：表格适配；未找到第一方列表 API；自动化授权/配额未知",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 124
+    },
+    {
+      "id": "W09",
+      "name": "FreeProxy.world",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://www.freeproxy.world/"
+      ],
+      "evidence_summary": "HTML 与协议/国家/页码筛选可读，H/HTTPS/S4/S5；相对检查时间 0 minutes",
+      "integration_recommendation": "P2：相对时间为发布者声明，不等于独立探活；抓取和再利用规则未知",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 125
+    },
+    {
+      "id": "W10",
+      "name": "ProxyNova",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://www.proxynova.com/proxy-server-list/",
+        "https://www.proxynova.com/robots.txt"
+      ],
+      "evidence_summary": "页面更新到 11-28，但 IP 由脚本组合；robots 对多个自动化客户端及 API/下载路径有限制",
+      "integration_recommendation": "DEFER：先取得允许的导出方式；不以解混淆绕过访问规则",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 126
+    },
+    {
+      "id": "W11",
+      "name": "HideMy.name → hide.mn",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://hide.mn/en/proxy-list/"
+      ],
+      "evidence_summary": "免费看表，导出需付费授权码，API 要联系支持；H/HTTPS/S4/S5",
+      "integration_recommendation": "DEFER 免费自动采集；公开浏览不代表免费批量导出",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 127
+    },
+    {
+      "id": "W12",
+      "name": "小幻",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://ip.ihuan.me/",
+        "https://ip.ihuan.me/ti.html"
+      ],
+      "evidence_summary": "可访问，但 18 条展示记录最后检查均为“3年前”；明确请爬虫减速；表单有用途未明的 key",
+      "integration_recommendation": "HOLD 陈旧；未提交提取表单，不声称有免 key API",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 128
+    },
+    {
+      "id": "W13",
+      "name": "docip",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://www.docip.net/",
+        "https://www.docip.net/free/"
+      ],
+      "evidence_summary": "页面/候选 JSON 路径 TLS/EOF 或 HTTP 502；没有可读官方文档确认 schema",
+      "integration_recommendation": "HOLD；`data/free.json` 只是未证实的历史候选路径，不能当可用接口",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 129
+    },
+    {
+      "id": "W14",
+      "name": "OpenProxy.space",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://openproxy.space/"
+      ],
+      "evidence_summary": "主页及列表路由本次返回 521",
+      "integration_recommendation": "HOLD；格式、免费导出与 API 路径未核实",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 130
+    },
+    {
+      "id": "W15",
+      "name": "Proxy-List.download",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://www.proxy-list.download/"
+      ],
+      "evidence_summary": "主页和历史 `/api/v1/get?type=...` 四协议候选都返回 502",
+      "integration_recommendation": "HOLD；不能按历史印象保证 API 仍可用",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 131
+    },
+    {
+      "id": "W16",
+      "name": "jiangxianli",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://github.com/jiangxianli/ProxyIpLib",
+        "https://ip.jiangxianli.com/api/proxy_ips?page=1"
+      ],
+      "evidence_summary": "README 规定个人学习、过量会封 IP；嵌套 JSON；实站超时/证书主机名不匹配；仓库最后推送 2021",
+      "integration_recommendation": "HOLD；不可关闭证书验证；与快代理是两个来源",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 132
+    },
+    {
+      "id": "W17",
+      "name": "fate0",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://github.com/fate0/proxylist",
+        "https://raw.githubusercontent.com/fate0/proxylist/master/proxy.list"
+      ],
+      "evidence_summary": "NDJSON 快照可下载；仓库已归档，原 feed 不可用；仓库 pushed_at 2023 也不能证明数据更新到 2023",
+      "integration_recommendation": "排除当前供给，仅留解析/历史参考",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 133
+    },
+    {
+      "id": "W18",
+      "name": "VPN Gate",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://www.vpngate.net/en/",
+        "https://www.vpngate.net/api/iphone/"
+      ],
+      "evidence_summary": "CSV 获取成功，内容是 VPN 服务器/OpenVPN 配置，不是现成 HTTP/SOCKS 节点",
+      "integration_recommendation": "独立 VPN 方案，不能直接入当前免费代理池",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 134
+    },
+    {
+      "id": "W19",
+      "name": "PubProxy",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://pubproxy.com/"
+      ],
+      "evidence_summary": "本次网页读取 socket closed，未取得当前有效官方 API 契约",
+      "integration_recommendation": "HOLD：不依据旧博客写入可用清单",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 135
+    },
+    {
+      "id": "W20",
+      "name": "ProxyScan",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://www.proxyscan.io/"
+      ],
+      "evidence_summary": "当前请求跳转到 whoer.io 的 IP 信息页面，没有取得历史代理下载契约",
+      "integration_recommendation": "HOLD：不能继续把旧域名当免费列表服务",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 136
+    },
+    {
+      "id": "W21",
+      "name": "free-proxy.cz",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "http://free-proxy.cz/en/"
+      ],
+      "evidence_summary": "本轮工具升级至 HTTPS 后返回 403，未独立确认原 HTTP 列表和现行用法",
+      "integration_recommendation": "HOLD：访问权限及页面协议标记需再查",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 137
+    },
+    {
+      "id": "W22",
+      "name": "Proxy-list.org",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://proxy-list.org/english/"
+      ],
+      "evidence_summary": "可读页面声称 140 个免费样本，列表内地址在提取视图中未完整显示；个人下载链接/会员产品另列",
+      "integration_recommendation": "P3：免费样本与付费导出分开；未验证可直接调用的匿名下载 API",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 138
+    },
+    {
+      "id": "W23",
+      "name": "66ip 历史入口",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://www.66ip.cn/"
+      ],
+      "evidence_summary": "HTTPS socket/TLS EOF，HTTP 主页 403；本次未获取可读主页，没有继续猜测历史 API 路径",
+      "integration_recommendation": "HOLD：免费列表、协议和刷新状态均未核实，不据此认定停运",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 139
+    },
+    {
+      "id": "W24",
+      "name": "开心代理历史入口",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://www.kxdaili.com/"
+      ],
+      "evidence_summary": "HTTPS socket/TLS EOF，HTTP 主页 403；没有取得当前可读免费列表",
+      "integration_recommendation": "HOLD：访问受限，待复核；不将旧端点经验作为当前证据",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 140
+    },
+    {
+      "id": "W25",
+      "name": "IP海",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://www.iphai.com/",
+        "http://ip.iphai.cn/ip.php"
+      ],
+      "evidence_summary": "主页及线路表返回 200；主页称新用户实名认证后送 1 小时试用；列表协议为 PPTP/L2TP/OPENtcpudp/IPSec/SSTP，未证实 H/SOCKS；部分中文解码有乱码",
+      "integration_recommendation": "排除标准代理源：当前证据指向账号/实名试用的 VPN 类线路；公开线路表不等于免费连接权益",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 141
+    },
+    {
+      "id": "W26",
+      "name": "蝶鸟历史入口",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://www.dieniao.com/"
+      ],
+      "evidence_summary": "HTTPS socket/TLS 握手超时，HTTP 超时；未取得可读产品页",
+      "integration_recommendation": "HOLD：免费量、协议、账号条件均未核实；超时不等于永久关闭",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 142
+    },
+    {
+      "id": "W27",
+      "name": "FreeProxyList.org",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://freeproxylist.org/"
+      ],
+      "evidence_summary": "重定向至 `/en/free-proxy-list.htm` 返回 200；页面称 60 秒刷新、180 个免费样本（显示 IP 被掩码），且对免费名单/IP 下载有 CAPTCHA unlock 与 10 分钟有效链接；HTTP 页/下载描述明确，SOCKS 仅见一般性提及",
+      "integration_recommendation": "P3：人工获取入口，不能认定 SOCKS 免费样本及匿名稳定 API 已验证；不绕 CAPTCHA，不当无人值守源",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 143
+    },
+    {
+      "id": "W28",
+      "name": "GimmeProxy",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://gimmeproxy.com/",
+        "https://gimmeproxy.com/api/getProxy?get=true&protocol=http"
+      ],
+      "evidence_summary": "API 返回单个代理 JSON 对象，有 ip/port/protocol/curl/ipPort/country/verifiedSecondsAgo 字段；最终首页复核列出 **每 IP 每天 50 次**、免账号/key；前轮文档阅读另记录 240 次/日，保留材料冲突，未验证服务端实际 quota。付费 key 可提升限制",
+      "integration_recommendation": "P2 专用 API adapter：单次取一个节点，低频补充；接入前确认 50/IP/天与 240/天的材料冲突，预算调用并监控配额",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 144
+    },
+    {
+      "id": "W29",
+      "name": "ProxyNest 文档候选",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://proxynest.net/free-proxy-list",
+        "https://proxynest.net/api/proxies?limit=1"
+      ],
+      "evidence_summary": "有免 key 列表/API 说法和 HTTP/SOCKS 协议字段，但本次 TLS 证书链本地验证失败；不禁用验证重试，实际 schema/可用性未独立核实",
+      "integration_recommendation": "HOLD：文档与 API 路由待官方来源确认；不要写成已证实匿名、可稳定抓取的节点量",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 145
+    },
+    {
+      "id": "W30",
+      "name": "Scrappey 代理列表候选",
+      "category": "public_site_or_feed",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://scrappey.com/proxy-list",
+        "https://docs.scrappey.com/advanced/proxy-list"
+      ],
+      "evidence_summary": "本轮直接请求候选页面及文档路由均返回 404，未取得可复核的公开列表契约",
+      "integration_recommendation": "HOLD：免费公开列表和稳定授权契约当前无法确认；不自动轮询、不绕 CAPTCHA",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 146
+    },
+    {
+      "id": "C01",
+      "name": "Webshare 免费产品页",
+      "category": "account_product_or_trial",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://www.webshare.io/free-proxy",
+        "https://www.webshare.io/pricing"
+      ],
+      "evidence_summary": "10 个代理、1 GB/月，无时间限制，不要求信用卡；H/S5；需注册",
+      "integration_recommendation": "最优先的持续免费账号候选；普通账号不得默认向外部客户共享/再售",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 156
+    },
+    {
+      "id": "C02",
+      "name": "ProxyScrape Premium trial",
+      "category": "account_product_or_trial",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://proxyscrape.com/premium-free-trial"
+      ],
+      "evidence_summary": "7 天、100 个共享静态机房 IPv4、总 10 GB、10 并发、1 个授权 IP、H/S5；无需卡",
+      "integration_recommendation": "有界评估，不计作每月免费供给；静态列表不会自动换掉被封 IP",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 157
+    },
+    {
+      "id": "C03",
+      "name": "Oxylabs 产品页",
+      "category": "account_product_or_trial",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://oxylabs.io/products/free-proxies",
+        "https://oxylabs.io/pricing",
+        "https://github.com/oxylabs/free-proxy-list",
+        "https://developers.oxylabs.io/proxies/datacenter-proxies/free-datacenter-ips"
+      ],
+      "evidence_summary": "当前产品页写一次性 $5 credit、无需卡；价格页有最高约 1 GB 住宅代理示例。官方仓库却仍写 5 US IP、5 GB/月、20 并发；[旧文档](https://developers.oxylabs.io/proxies/datacenter-proxies/free-datacenter-ips) 已显示 Page Not Found",
+      "integration_recommendation": "**冲突保留**：确认 $5 一次性 credit；5 GB/月套餐待控制台/官方支持确认，不能据此保证持续免费。KYC 时点也待确认",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 158
+    },
+    {
+      "id": "C04",
+      "name": "Decodo trial",
+      "category": "account_product_or_trial",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://decodo.com/proxies/free-trial",
+        "https://decodo.com/FAQ/billing/do-you-offer-a-free-trial"
+      ],
+      "evidence_summary": "新用户 100 MB / 3 天；要卡，页面提到 $1 验证；不取消会自动转所选付费计划；专属 ISP/机房不在该试用内",
+      "integration_recommendation": "H/S5 产品评估候选；必须显式启用，记录到期/取消；不是零支付信息试用",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 159
+    },
+    {
+      "id": "C05",
+      "name": "Bright Data 住宅代理",
+      "category": "account_product_or_trial",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://brightdata.com/proxy-types/residential-proxies",
+        "https://brightdata.com/solutions/web-proxy"
+      ],
+      "evidence_summary": "需 verified customer/KYC；试用流量不计费，但未证实统一 GB/天数。通用页有无卡 CTA，不能保证全部产品适用",
+      "integration_recommendation": "C 类：商务审核后才能确定额度；不要套用历史“7天/5GB”",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 160
+    },
+    {
+      "id": "C06",
+      "name": "IPRoyal 试用",
+      "category": "account_product_or_trial",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://iproyal.com/other-proxies/trial-proxies/",
+        "https://iproyal.com/residential-proxies/",
+        "https://iproyal.com/blog/proxy-industry-transparency/"
+      ],
+      "evidence_summary": "公司代表可联系销售申请各类代理试用，需公司信息核验；无统一 IP/GB/天数",
+      "integration_recommendation": "C 类企业评估；其[透明度文章](https://iproyal.com/blog/proxy-industry-transparency/) 明确不接收 reseller clients",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 161
+    },
+    {
+      "id": "C07",
+      "name": "Rayobyte 价格",
+      "category": "account_product_or_trial",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://rayobyte.com/pricing",
+        "https://rayobyte.com/products/residential-proxies/"
+      ],
+      "evidence_summary": "自助产品称提供免费试用且无需卡，具体代理 GB/时长未明确；住宅 H/HTTPS 默认，S5/UDP/HTTP3 需审批",
+      "integration_recommendation": "B 类额度待确认；5,000 抓取 API 请求、48 browser 小时不是代理 GB；无年份促销不计基线",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 162
+    },
+    {
+      "id": "C08",
+      "name": "PacketStream 首页",
+      "category": "account_product_or_trial",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://packetstream.io/",
+        "https://packetstream.io/pricing/"
+      ],
+      "evidence_summary": "支持审核试用充值申请，批准及金额酌情；常规套餐需付费，无持续免费额度证据",
+      "integration_recommendation": "C 类；有 H/HTTPS/S5。reseller 起充 $500 是另一个付费安排",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 163
+    },
+    {
+      "id": "C09",
+      "name": "ProxyEmpire 关于页",
+      "category": "account_product_or_trial",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://proxyempire.io/about-us/",
+        "https://proxyempire.io/docs/quick-start/"
+      ],
+      "evidence_summary": "公司大规模测试可询问销售免费 trial，额度不保证。标准试用实际为 $1.97，100 MB 住宅+50 MB 移动",
+      "integration_recommendation": "免费商务申请与付费试用分开；不能把付费试用条件移植到免费申请",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 164
+    },
+    {
+      "id": "C10",
+      "name": "SOAX pricing",
+      "category": "account_product_or_trial",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://soax.com/pricing",
+        "https://soax.com/support"
+      ],
+      "evidence_summary": "明确无免费试用；Sandbox 无订阅费但不送 credit，使用需购买",
+      "integration_recommendation": "排除零成本代理容量；legacy $1.99 方案即使存在也不是免费",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 165
+    },
+    {
+      "id": "C11",
+      "name": "NetNut",
+      "category": "account_product_or_trial",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://netnut.io/",
+        "https://netnut.io/pricing"
+      ],
+      "evidence_summary": "本次主要入口返回异常/不可用内容，未获取可证实的官方免费量",
+      "integration_recommendation": "HOLD；不能根据旧测评写“7天免费”",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 166
+    },
+    {
+      "id": "C12",
+      "name": "Infatica shared",
+      "category": "account_product_or_trial",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://infatica.io/shared-proxies/",
+        "https://infatica.io/reselling-proxies/"
+      ],
+      "evidence_summary": "试用为 $4，1 GB 或 7 天先到先止；“risk-free”不等于免费",
+      "integration_recommendation": "排除零成本；[reseller 项目](https://infatica.io/reselling-proxies/) 也不自动授权普通试用转售",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 167
+    },
+    {
+      "id": "C13",
+      "name": "Storm Proxies 测试说明",
+      "category": "account_product_or_trial",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://stormproxies.com/guides/how-to-test-proxies-before-buying.html"
+      ],
+      "evidence_summary": "明确无免费试用；首单最小套餐有受限 24h 退款窗口；H，不支持 SOCKS",
+      "integration_recommendation": "排除：退款保证不计免费供给",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 168
+    },
+    {
+      "id": "C14",
+      "name": "Pawns 条款",
+      "category": "account_product_or_trial",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://pawns.app/terms-of-use/",
+        "https://pawns.app/llm-info/"
+      ],
+      "evidence_summary": "带宽贡献奖励不是消费代理权益；官方页面对 2026 是否继续带宽共享表述不一致",
+      "integration_recommendation": "排除消费者代理接入；不能把贡献奖励当免费代理流量",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 169
+    },
+    {
+      "id": "C15",
+      "name": "Nimble pricing",
+      "category": "account_product_or_trial",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://www.nimbleway.com/pricing"
+      ],
+      "evidence_summary": "5,000 次请求/月、无需卡；覆盖的是 API",
+      "integration_recommendation": "单列 API 备选；没有证据证明送等价 HTTP/SOCKS 通用流量",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 170
+    },
+    {
+      "id": "C16",
+      "name": "Evomi",
+      "category": "account_product_or_trial",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://evomi.com/",
+        "https://evomi.com/free-trial"
+      ],
+      "evidence_summary": "声称每种代理产品可开始免费试用，H/HTTPS/S5 共用 endpoint；没有可核实的免费流量/时长；是否必须绑卡未说明，试用期不取消可能按所选方案转付费",
+      "integration_recommendation": "B 类额度/到期待确认；不能填写为已证实 50 MB、1 天或永久免费",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 171
+    },
+    {
+      "id": "C17",
+      "name": "Thordata",
+      "category": "account_product_or_trial",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://thordata.com/"
+      ],
+      "evidence_summary": "住宅代理区域写 3-day trial、no credit card；流量未核实；主页给出 HTTP 代理示例，SOCKS 未从已读材料核实；尝试的 /free-trial 路径 404",
+      "integration_recommendation": "B 类 3 天无卡试用候选；与 G07 公共列表是两种不同接入形态，不能合并额度",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 172
+    },
+    {
+      "id": "C18",
+      "name": "DataImpulse",
+      "category": "account_product_or_trial",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://dataimpulse.com/"
+      ],
+      "evidence_summary": "主页是 $5 introductory purchase，H(S)/S5；尝试的 /free-trial/ 404，没有证实免费量/时长",
+      "integration_recommendation": "D 类：本轮未证实免费权益；不据此断言不存在销售审批试用",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 173
+    },
+    {
+      "id": "C19",
+      "name": "ProxyJet .io",
+      "category": "account_product_or_trial",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://proxyjet.io/",
+        "https://proxyjet.com/"
+      ],
+      "evidence_summary": ".io 未取得可读产品/试用材料，.com 跳到域名交易页；没有核实标准代理权益",
+      "integration_recommendation": "HOLD：官方产品状态、免费量、时长与协议均未核实，不推断公司法律状态",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 174
+    },
+    {
+      "id": "C20",
+      "name": "ScrapingBee pricing",
+      "category": "account_product_or_trial",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://www.scrapingbee.com/pricing/",
+        "https://help.scrapingbee.com/en/article/do-you-offer-larger-trial-plans-1t3zlg2/"
+      ],
+      "evidence_summary": "注册赠 1,000 credits、无需卡；未证实永久免费按月补充",
+      "integration_recommendation": "独立网页抓取 API，不能写为免费代理 GB",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 175
+    },
+    {
+      "id": "C21",
+      "name": "Scrape.do pricing",
+      "category": "account_product_or_trial",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://scrape.do/pricing/",
+        "https://scrape.do/documentation/"
+      ],
+      "evidence_summary": "1,000 successful API credits/月、5 并发、无需卡；功能可有倍数扣费",
+      "integration_recommendation": "有 proxy mode，仍按 API credit 算，不当裸节点",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 176
+    },
+    {
+      "id": "C22",
+      "name": "ZenRows pricing",
+      "category": "account_product_or_trial",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://www.zenrows.com/pricing"
+      ],
+      "evidence_summary": "Free API 5,000 credits/月、5 并发、无卡，不包含 standalone Residential Proxies；agent storefront 的另 5,000 是一次性",
+      "integration_recommendation": "API 不是每月代理 GB，区分 agent storefront",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 177
+    },
+    {
+      "id": "C23",
+      "name": "ScrapingAnt pricing 候选",
+      "category": "account_product_or_trial",
+      "enabled": false,
+      "research_date": "2026-11-28",
+      "recommended_batch": "see_recommendation",
+      "evidence_urls": [
+        "https://scrapingant.com/pricing"
+      ],
+      "evidence_summary": "当前候选路径 404；新入口、免费 credits 与标准代理能力未核实",
+      "integration_recommendation": "HOLD，不套用历史免费额度",
+      "individual_proxy_health_tested": false,
+      "account_entitlement_claimed": false,
+      "report_line": 178
+    }
+  ]
+}

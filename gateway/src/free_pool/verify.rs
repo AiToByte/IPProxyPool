@@ -238,6 +238,7 @@ impl FullChecker {
         let client = reqwest::Client::builder()
             .proxy(proxy)
             .timeout(self.timeout)
+            .redirect(reqwest::redirect::Policy::none())
             .build()
             .ok()?;
         map.insert(proxy_url.to_string(), (client.clone(), Instant::now()));
@@ -299,14 +300,22 @@ impl FullChecker {
                 .send(),
         )
         .await;
-        // 1. 出口。
-        let ip_body: serde_json::Value = ip_r.ok()?.json().await.ok()?;
+        let ip_body: serde_json::Value = serde_json::from_slice(
+            &super::read_limited_body(ip_r.ok()?, super::MAX_SOURCE_BODY_BYTES)
+                .await
+                .ok()?,
+        )
+        .ok()?;
         let exit = ip_body
             .get("origin")
             .and_then(|v| v.as_str())
             .map(|s| s.to_string());
-        // 2. 回显头。
-        let h_body: serde_json::Value = h_r.ok()?.json().await.ok()?;
+        let h_body: serde_json::Value = serde_json::from_slice(
+            &super::read_limited_body(h_r.ok()?, super::MAX_SOURCE_BODY_BYTES)
+                .await
+                .ok()?,
+        )
+        .ok()?;
         let mut echoed = std::collections::HashMap::new();
         if let Some(map) = h_body.get("headers").and_then(|v| v.as_object()) {
             for (k, v) in map {
@@ -316,7 +325,12 @@ impl FullChecker {
             }
         }
         // 3. canary（内容篡改检测；arXiv:2403.02445 16,923 篡改样本）。
-        let c_body: serde_json::Value = c_r.ok()?.json().await.ok()?;
+        let c_body: serde_json::Value = serde_json::from_slice(
+            &super::read_limited_body(c_r.ok()?, super::MAX_SOURCE_BODY_BYTES)
+                .await
+                .ok()?,
+        )
+        .ok()?;
         let canary_ok = c_body
             .get("url")
             .and_then(|v| v.as_str())

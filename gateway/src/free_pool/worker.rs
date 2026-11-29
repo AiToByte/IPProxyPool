@@ -5,7 +5,8 @@
 //! 写入 Registry → 把存活节点合并进 `RouterEngine`（免费档权重见
 //! `FREE_POOL_WEIGHT`，永远远低于付费线，避免免费淹没付费）。
 
-use super::registry::{baseline_bases, cap_intake, intake_cap_limit};
+use super::merge::merge_candidates;
+use super::registry::{baseline_bases, intake_cap_limit};
 use super::sources::fetch_all;
 use super::*;
 
@@ -19,6 +20,9 @@ pub struct FreePoolConfig {
     pub github_urls: Vec<String>,
     /// Strict proxy URI lists (one `scheme://IPv4:port` per line).
     pub uri_urls: Vec<String>,
+    /// Explicit opt-in catalog entries.  Empty by default; legacy URL lists above
+    /// retain their existing defaults and ordering.
+    pub candidate_sources: Vec<SourceSpec>,
     pub fetch_interval: Duration,
     pub ttl: Duration,
     pub verify_timeout: Duration,
@@ -96,6 +100,56 @@ pub(super) fn apply_geo_verdict(
     }
 }
 
+/// Runtime wrapper for an opt-in catalog source.  The source object is kept
+/// across ticks, preserving conditional-request validators and its last-good
+/// parsed snapshot.
+struct SourceRuntime {
+    spec: SourceSpec,
+    source: Arc<dyn Source>,
+    snapshot: Arc<parking_lot::Mutex<Vec<RawNode>>>,
+}
+
+struct SharedSource {
+    source: Arc<dyn Source>,
+    snapshot: Arc<parking_lot::Mutex<Vec<RawNode>>>,
+}
+
+#[async_trait::async_trait]
+impl Source for SharedSource {
+    fn name(&self) -> &'static str {
+        self.source.name()
+    }
+
+    async fn fetch(&self, client: &reqwest::Client) -> Result<FetchOutcome, String> {
+        let outcome = self.source.fetch(client).await?;
+        if outcome.not_modified {
+            return Ok(FetchOutcome::not_modified_with_snapshot(
+                self.snapshot.lock().clone(),
+            ));
+        }
+        *self.snapshot.lock() = outcome.nodes.clone();
+        Ok(outcome)
+    }
+}
+
+fn intern_source_name(names: &mut HashSet<&'static str>, value: &str) -> &'static str {
+    if let Some(existing) = names.get(value).copied() {
+        return existing;
+    }
+    let leaked = Box::leak(value.to_string().into_boxed_str());
+    names.insert(leaked);
+    leaked
+}
+
+fn protocol_to_free_proto(protocol: ProtocolHint) -> FreeProto {
+    match protocol {
+        ProtocolHint::Http | ProtocolHint::Mixed => FreeProto::Http,
+        ProtocolHint::Https => FreeProto::Https,
+        ProtocolHint::Socks4 => FreeProto::Socks4,
+        ProtocolHint::Socks5 => FreeProto::Socks5,
+    }
+}
+
 pub struct FreePoolWorker {
     router: Arc<RouterEngine>,
     metrics: Arc<crate::metrics::MetricsRegistry>,
@@ -103,10 +157,137 @@ pub struct FreePoolWorker {
     registry: Registry,
     guards: Vec<SourceGuard>,
     tick: u64,
-    /// 已泄漏源名 intern 池（URL 稳定时零增长；防每轮 `Box::leak` 微泄漏）。
-    leaked_names: HashSet<&'static str>,
+    /// Catalog instances are built once so validators and parsed snapshots survive ticks.
+    runtimes: Vec<SourceRuntime>,
     /// P3 exit-IP 画像库（None＝Disabled 快捷；main 有 path 才建 Live，见 P3-4）。
     geo: Option<Arc<crate::geo::GeoDb>>,
+}
+
+fn build_source_runtimes(
+    config: &FreePoolConfig,
+    names: &mut HashSet<&'static str>,
+) -> Vec<SourceRuntime> {
+    let mut runtimes = Vec::new();
+    for (index, endpoint) in config.api_urls.iter().enumerate() {
+        let id = format!("api{index}");
+        let name = intern_source_name(names, &id);
+        push_runtime(
+            &mut runtimes,
+            id,
+            endpoint,
+            SourceKind::Json,
+            ProtocolHint::Http,
+            Arc::new(ApiSource::new(name, endpoint.clone()).with_pages(config.api_pages)),
+            5000u16.saturating_sub(index.min(u16::MAX as usize) as u16),
+            config.fetch_interval,
+        );
+    }
+    for (index, endpoint) in config.html_urls.iter().enumerate() {
+        let id = format!("html{index}");
+        let name = intern_source_name(names, &id);
+        push_runtime(
+            &mut runtimes,
+            id,
+            endpoint,
+            SourceKind::HtmlTable,
+            ProtocolHint::Http,
+            Arc::new(HtmlSource::new(name, endpoint.clone(), FreeProto::Http)),
+            4000u16.saturating_sub(index.min(u16::MAX as usize) as u16),
+            config.fetch_interval,
+        );
+    }
+    for (index, endpoint) in config.github_urls.iter().enumerate() {
+        let id = format!("gh{index}");
+        let lower = endpoint.to_ascii_lowercase();
+        let protocol = if lower.contains("socks5") {
+            ProtocolHint::Socks5
+        } else if lower.contains("socks4") {
+            ProtocolHint::Socks4
+        } else {
+            ProtocolHint::Http
+        };
+        let name = intern_source_name(names, &id);
+        push_runtime(
+            &mut runtimes,
+            id,
+            endpoint,
+            SourceKind::Text,
+            protocol,
+            Arc::new(GitHubSource::new(
+                name,
+                endpoint.clone(),
+                protocol_to_free_proto(protocol),
+            )),
+            3000u16.saturating_sub(index.min(u16::MAX as usize) as u16),
+            config.fetch_interval,
+        );
+    }
+    for (index, endpoint) in config.uri_urls.iter().enumerate() {
+        let id = format!("uri{index}");
+        let name = intern_source_name(names, &id);
+        push_runtime(
+            &mut runtimes,
+            id,
+            endpoint,
+            SourceKind::Uri,
+            ProtocolHint::Mixed,
+            Arc::new(UriSource::new(name, endpoint.clone())),
+            2000u16.saturating_sub(index.min(u16::MAX as usize) as u16),
+            config.fetch_interval,
+        );
+    }
+    for spec in config.candidate_sources.iter().filter(|spec| spec.enabled) {
+        let source_name = intern_source_name(names, spec.id.as_str());
+        let source: Arc<dyn Source> = match spec.kind {
+            SourceKind::Text => Arc::new(GitHubSource::new(
+                source_name,
+                spec.endpoint.clone(),
+                protocol_to_free_proto(spec.protocol),
+            )),
+            SourceKind::Uri => Arc::new(UriSource::new(source_name, spec.endpoint.clone())),
+            SourceKind::Json | SourceKind::HtmlTable => {
+                log::warn!("[FreePool] unsupported catalog adapter for {}", spec.id);
+                continue;
+            }
+        };
+        runtimes.push(SourceRuntime {
+            spec: spec.clone(),
+            source,
+            snapshot: Arc::new(parking_lot::Mutex::new(Vec::new())),
+        });
+    }
+    runtimes
+}
+
+#[allow(clippy::too_many_arguments)]
+fn push_runtime(
+    runtimes: &mut Vec<SourceRuntime>,
+    id: String,
+    endpoint: &str,
+    kind: SourceKind,
+    protocol: ProtocolHint,
+    source: Arc<dyn Source>,
+    priority: u16,
+    refresh_interval: Duration,
+) {
+    let Ok(source_id) = SourceId::parse(&id) else {
+        return;
+    };
+    let spec = SourceSpec {
+        id: source_id,
+        publisher: "legacy".to_string(),
+        endpoint: endpoint.to_string(),
+        kind,
+        protocol,
+        enabled: true,
+        priority,
+        refresh_interval,
+    };
+    runtimes.push(SourceRuntime {
+        spec,
+        source,
+        snapshot: Arc::new(parking_lot::Mutex::new(Vec::new())),
+    });
 }
 
 impl FreePoolWorker {
@@ -117,11 +298,9 @@ impl FreePoolWorker {
     ) -> Self {
         let ttl = config.ttl;
         let max_nodes = config.max_nodes;
-        let n_sources = (config.api_urls.len()
-            + config.html_urls.len()
-            + config.github_urls.len()
-            + config.uri_urls.len())
-        .max(1);
+        let mut leaked_names = HashSet::new();
+        let runtimes = build_source_runtimes(&config, &mut leaked_names);
+        let n_sources = runtimes.len().max(1);
         let guards = (0..n_sources)
             .map(|_| SourceGuard::new(config.max_zero_cycles, config.suspend_retry_every))
             .collect();
@@ -132,7 +311,7 @@ impl FreePoolWorker {
             registry: Registry::with_capacity(ttl, max_nodes),
             guards,
             tick: 0,
-            leaked_names: HashSet::new(),
+            runtimes,
             geo: None,
         }
     }
@@ -180,68 +359,32 @@ impl FreePoolWorker {
         }
     }
 
-    /// 源名 intern（`Source::name` 需 `'static`；URL 稳定时集合大小恒定）。
+    /// Source names are interned during `new`; this legacy helper remains for
+    /// callers that construct names while extending the worker.
+    #[allow(dead_code)]
     fn intern_name(&mut self, s: String) -> &'static str {
-        if let Some(existing) = self.leaked_names.get(s.as_str()).copied() {
-            return existing;
-        }
-        let leaked: &'static str = Box::leak(s.into_boxed_str());
-        self.leaked_names.insert(leaked);
-        leaked
+        Box::leak(s.into_boxed_str())
     }
 
-    /// Assemble API, HTML, raw and opt-in URI sources. Each source has its own breaker.
+    /// Assemble every source once during worker construction.  The returned
+    /// wrappers share source state, so validators and last-good snapshots survive ticks.
     fn build_sources(&mut self) -> Vec<Box<dyn Source>> {
-        // 先克隆 URL 表（避免 config 不可变借用与 intern_name 可变借用冲突）。
-        let api_urls = self.config.api_urls.clone();
-        let api_pages = self.config.api_pages;
-        let html_urls = self.config.html_urls.clone();
-        let github_urls = self.config.github_urls.clone();
-        let uri_urls = self.config.uri_urls.clone();
-        let mut sources: Vec<Box<dyn Source>> = Vec::new();
-        for (i, url) in api_urls.iter().enumerate() {
-            let name = self.intern_name(format!("api{i}"));
-            sources.push(Box::new(
-                ApiSource::new(name, url.clone()).with_pages(api_pages),
-            ));
-        }
-        for (i, url) in html_urls.iter().enumerate() {
-            let name = self.intern_name(format!("html{i}"));
-            sources.push(Box::new(HtmlSource::new(
-                name,
-                url.clone(),
-                FreeProto::Http,
-            )));
-        }
-        for (i, url) in github_urls.iter().enumerate() {
-            let name = self.intern_name(format!("gh{i}"));
-            // NEXT-B3：按 URL 嗅探文件协议（openproxylist 按文件切分，无行内标记）。
-            let lower = url.to_ascii_lowercase();
-            let default_proto = if lower.contains("socks5") {
-                FreeProto::Socks5
-            } else if lower.contains("socks4") {
-                FreeProto::Socks4
-            } else {
-                FreeProto::Http
-            };
-            sources.push(Box::new(GitHubSource::new(
-                name,
-                url.clone(),
-                default_proto,
-            )));
-        }
-        for (i, url) in uri_urls.iter().enumerate() {
-            let name = self.intern_name(format!("uri{i}"));
-            sources.push(Box::new(UriSource::new(name, url.clone())));
-        }
-        if self.guards.len() != sources.len() {
-            self.guards = (0..sources.len())
+        if self.guards.len() != self.runtimes.len() {
+            self.guards = (0..self.runtimes.len().max(1))
                 .map(|_| {
                     SourceGuard::new(self.config.max_zero_cycles, self.config.suspend_retry_every)
                 })
                 .collect();
         }
-        sources
+        self.runtimes
+            .iter()
+            .map(|runtime| {
+                Box::new(SharedSource {
+                    source: runtime.source.clone(),
+                    snapshot: runtime.snapshot.clone(),
+                }) as Box<dyn Source>
+            })
+            .collect()
     }
 
     /// 单轮：并发抓取 → TCP 初筛（信号量封顶）→ FullCheck 复检（信号量 20，
@@ -252,7 +395,7 @@ impl FreePoolWorker {
         let tick = self.tick;
         // 1-2. 组装＋并发抓取（失败 hold 旧集）＋ suspend 指标同步。
         let sources = self.build_sources();
-        let mut raws = fetch_all(
+        let raws = fetch_all(
             &sources,
             &mut self.guards,
             client,
@@ -261,23 +404,36 @@ impl FreePoolWorker {
             Some(self.metrics.as_ref()),
         )
         .await;
-        // OPT-R4 B3/B8：intake 上限＝max_nodes×factor（默认 2；洪峰可压小运维可调）。
-        // 加权截断（Elite 历史优先＋源序；调用方保证 cap>0）。
+        let priorities: HashMap<String, u16> = self
+            .runtimes
+            .iter()
+            .map(|runtime| (runtime.spec.id.to_string(), runtime.spec.priority))
+            .collect();
+        let merged = merge_candidates(raws, &priorities);
+        let mut selected = merged;
         let intake_cap = intake_cap_limit(self.config.max_nodes, self.config.intake_factor);
-        if raws.len() > intake_cap {
-            let before = raws.len();
+        if selected.len() > intake_cap {
+            let before = selected.len();
             let elite: HashSet<String> = self
                 .registry
                 .entries
                 .iter()
-                .filter(|(_, e)| e.health.anon == AnonLevel::Elite)
-                .map(|(k, _)| k.clone())
+                .filter(|(_, entry)| entry.health.anon == AnonLevel::Elite)
+                .map(|(key, _)| key.clone())
                 .collect();
-            raws = cap_intake(raws, intake_cap, &elite);
+            let elite = elite.into_iter().collect::<std::collections::BTreeSet<_>>();
+            selected = super::merge::fair_intake(selected, intake_cap, &elite);
             self.metrics
-                .note_free_intake_capped((before - intake_cap) as u64);
-            log::info!("[FreePool] intake capped {before}->{intake_cap} (elite-weighted)");
+                .note_free_intake_capped((before - selected.len()) as u64);
+            log::info!(
+                "[FreePool] intake capped {before}->{} (source-fair, elite-weighted)",
+                selected.len()
+            );
         }
+        let mut raws: Vec<RawNode> = selected
+            .into_iter()
+            .map(|candidate| candidate.node)
+            .collect();
         // OPT-R4 B5：失败指纹窗内 addr 跳过本轮 TCP 初筛（省重复建链；窗口＝2×抓取间隔）。
         {
             let now = Instant::now();

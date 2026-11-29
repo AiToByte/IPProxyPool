@@ -1,0 +1,1543 @@
+{
+  "checked_at_utc": "2026-11-28T09:28:01.273985+00:00",
+  "method": "GitHub REST API repos/{owner}/{repo}; pushed_at is repository activity, not proof of list freshness or proxy health. SPDX is repository metadata, not a determination of proxy-data or downstream resale rights.",
+  "repository_count": 32,
+  "results": [
+    {
+      "repo": "proxifly/free-proxy-list",
+      "canonical": "proxifly/free-proxy-list",
+      "branch": "main",
+      "archived": false,
+      "pushed_at": "2026-11-28T02:43:28Z",
+      "license": "GPL-3.0",
+      "files": [
+        {
+          "download_url": "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/CONTRIBUTING.md",
+          "name": "CONTRIBUTING.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/LICENSE",
+          "name": "LICENSE",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/README.md",
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "proxies",
+          "type": "dir"
+        },
+        {
+          "download_url": null,
+          "name": "sponsors",
+          "type": "dir"
+        }
+      ]
+    },
+    {
+      "repo": "iplocate/free-proxy-list",
+      "canonical": "iplocate/free-proxy-list",
+      "branch": "main",
+      "archived": false,
+      "pushed_at": "2026-11-28T09:13:24Z",
+      "license": "MIT",
+      "files": [
+        {
+          "download_url": "https://raw.githubusercontent.com/iplocate/free-proxy-list/main/LICENSE",
+          "name": "LICENSE",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/iplocate/free-proxy-list/main/README.md",
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/iplocate/free-proxy-list/main/all-proxies.txt",
+          "name": "all-proxies.txt",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "countries",
+          "type": "dir"
+        },
+        {
+          "download_url": null,
+          "name": "protocols",
+          "type": "dir"
+        }
+      ]
+    },
+    {
+      "repo": "TheSpeedX/PROXY-List",
+      "canonical": "TheSpeedX/PROXY-List",
+      "branch": "master",
+      "archived": false,
+      "pushed_at": "2026-11-28T00:57:38Z",
+      "license": null,
+      "files": [
+        {
+          "download_url": null,
+          "name": ".github",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/README.md",
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt",
+          "name": "http.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/socks4.txt",
+          "name": "socks4.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/socks5.txt",
+          "name": "socks5.txt",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "repo": "jetkai/proxy-list",
+      "canonical": "jetkai/proxy-list",
+      "branch": "main",
+      "archived": false,
+      "pushed_at": "2023-04-15T01:53:53Z",
+      "license": "MIT",
+      "files": [
+        {
+          "download_url": "https://raw.githubusercontent.com/jetkai/proxy-list/main/LICENSE",
+          "name": "LICENSE",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/jetkai/proxy-list/main/README.md",
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "archive",
+          "type": "dir"
+        },
+        {
+          "download_url": null,
+          "name": "online-proxies",
+          "type": "dir"
+        }
+      ]
+    },
+    {
+      "repo": "hookzof/socks5_list",
+      "canonical": "hookzof/socks5_list",
+      "branch": "master",
+      "archived": false,
+      "pushed_at": "2026-11-28T02:48:35Z",
+      "license": null,
+      "files": [
+        {
+          "download_url": "https://raw.githubusercontent.com/hookzof/socks5_list/master/README.md",
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "img",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/hookzof/socks5_list/master/proxy.txt",
+          "name": "proxy.txt",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "tg",
+          "type": "dir"
+        }
+      ]
+    },
+    {
+      "repo": "ShiftyTR/Proxy-List",
+      "canonical": "ShiftyTR/Proxy-List",
+      "branch": "master",
+      "archived": false,
+      "pushed_at": "2023-08-11T08:33:09Z",
+      "license": null,
+      "files": [
+        {
+          "download_url": "https://raw.githubusercontent.com/ShiftyTR/Proxy-List/master/README.md",
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/ShiftyTR/Proxy-List/master/http.txt",
+          "name": "http.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/ShiftyTR/Proxy-List/master/https.txt",
+          "name": "https.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/ShiftyTR/Proxy-List/master/proxy.png",
+          "name": "proxy.png",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/ShiftyTR/Proxy-List/master/proxy.txt",
+          "name": "proxy.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/ShiftyTR/Proxy-List/master/socks4.txt",
+          "name": "socks4.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/ShiftyTR/Proxy-List/master/socks5.txt",
+          "name": "socks5.txt",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "repo": "mmpx12/proxy-list",
+      "canonical": "mmpx12/proxy-list",
+      "branch": "master",
+      "archived": false,
+      "pushed_at": "2026-11-28T08:30:31Z",
+      "license": null,
+      "files": [
+        {
+          "download_url": "https://raw.githubusercontent.com/mmpx12/proxy-list/master/README.txt",
+          "name": "README.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/mmpx12/proxy-list/master/http.txt",
+          "name": "http.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/mmpx12/proxy-list/master/https.txt",
+          "name": "https.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/mmpx12/proxy-list/master/ips-list.txt",
+          "name": "ips-list.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/mmpx12/proxy-list/master/proxies.txt",
+          "name": "proxies.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/mmpx12/proxy-list/master/socks4.txt",
+          "name": "socks4.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/mmpx12/proxy-list/master/socks5.txt",
+          "name": "socks5.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/mmpx12/proxy-list/master/tor-exit-nodes.txt",
+          "name": "tor-exit-nodes.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/mmpx12/proxy-list/master/update.txt",
+          "name": "update.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/mmpx12/proxy-list/master/vpn.md",
+          "name": "vpn.md",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "vpn",
+          "type": "dir"
+        }
+      ]
+    },
+    {
+      "repo": "vakhov/fresh-proxy-list",
+      "canonical": "vakhov/fresh-proxy-list",
+      "branch": "master",
+      "archived": false,
+      "pushed_at": "2026-11-28T03:51:41Z",
+      "license": "MIT",
+      "files": [
+        {
+          "download_url": null,
+          "name": ".github",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/.gitignore",
+          "name": ".gitignore",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/LICENSE",
+          "name": "LICENSE",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/README.md",
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/http.txt",
+          "name": "http.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/https.txt",
+          "name": "https.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/index.html",
+          "name": "index.html",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/proxylist.csv",
+          "name": "proxylist.csv",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/proxylist.json",
+          "name": "proxylist.json",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/proxylist.phps",
+          "name": "proxylist.phps",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/proxylist.txt",
+          "name": "proxylist.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/proxylist.xml",
+          "name": "proxylist.xml",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/socks4.txt",
+          "name": "socks4.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/socks5.txt",
+          "name": "socks5.txt",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "static",
+          "type": "dir"
+        }
+      ]
+    },
+    {
+      "repo": "Zaeem20/FREE_PROXIES_LIST",
+      "canonical": "Zaeem20/FREE_PROXIES_LIST",
+      "branch": "master",
+      "archived": false,
+      "pushed_at": "2026-11-14T14:29:35Z",
+      "license": "MIT",
+      "files": [
+        {
+          "download_url": "https://raw.githubusercontent.com/Zaeem20/FREE_PROXIES_LIST/master/.gitattributes",
+          "name": ".gitattributes",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": ".github",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/Zaeem20/FREE_PROXIES_LIST/master/.gitignore",
+          "name": ".gitignore",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/Zaeem20/FREE_PROXIES_LIST/master/LICENSE",
+          "name": "LICENSE",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/Zaeem20/FREE_PROXIES_LIST/master/README.md",
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/Zaeem20/FREE_PROXIES_LIST/master/http.txt",
+          "name": "http.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/Zaeem20/FREE_PROXIES_LIST/master/https.txt",
+          "name": "https.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/Zaeem20/FREE_PROXIES_LIST/master/socks4.txt",
+          "name": "socks4.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/Zaeem20/FREE_PROXIES_LIST/master/socks5.txt",
+          "name": "socks5.txt",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "repo": "officialputuid/KangProxy",
+      "canonical": "officialputuid/KangProxy",
+      "branch": "main",
+      "archived": false,
+      "pushed_at": "2026-11-28T09:10:46Z",
+      "license": null,
+      "files": [
+        {
+          "download_url": null,
+          "name": ".github",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/officialputuid/KangProxy/main/README.md",
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "http",
+          "type": "dir"
+        },
+        {
+          "download_url": null,
+          "name": "https",
+          "type": "dir"
+        },
+        {
+          "download_url": null,
+          "name": "socks4",
+          "type": "dir"
+        },
+        {
+          "download_url": null,
+          "name": "socks5",
+          "type": "dir"
+        },
+        {
+          "download_url": null,
+          "name": "xResults",
+          "type": "dir"
+        }
+      ]
+    },
+    {
+      "repo": "Thordata/awesome-free-proxy-list",
+      "canonical": "Thordata/awesome-free-proxy-list",
+      "branch": "main",
+      "archived": false,
+      "pushed_at": "2026-11-28T06:38:20Z",
+      "license": "MIT",
+      "files": [
+        {
+          "download_url": null,
+          "name": ".github",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/Thordata/awesome-free-proxy-list/main/.gitignore",
+          "name": ".gitignore",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/Thordata/awesome-free-proxy-list/main/CODE_OF_CONDUCT.md",
+          "name": "CODE_OF_CONDUCT.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/Thordata/awesome-free-proxy-list/main/CONTRIBUTING.md",
+          "name": "CONTRIBUTING.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/Thordata/awesome-free-proxy-list/main/LICENSE",
+          "name": "LICENSE",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/Thordata/awesome-free-proxy-list/main/README.md",
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/Thordata/awesome-free-proxy-list/main/SECURITY.md",
+          "name": "SECURITY.md",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "assets",
+          "type": "dir"
+        },
+        {
+          "download_url": null,
+          "name": "docs",
+          "type": "dir"
+        },
+        {
+          "download_url": null,
+          "name": "proxies",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/Thordata/awesome-free-proxy-list/main/requirements.txt",
+          "name": "requirements.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/Thordata/awesome-free-proxy-list/main/ruff.toml",
+          "name": "ruff.toml",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "scripts",
+          "type": "dir"
+        },
+        {
+          "download_url": null,
+          "name": "tests",
+          "type": "dir"
+        }
+      ]
+    },
+    {
+      "repo": "ProxyScrape/free-proxy-list",
+      "canonical": "ProxyScrape/free-proxy-list",
+      "branch": "main",
+      "archived": false,
+      "pushed_at": "2026-11-28T09:10:21Z",
+      "license": "MIT",
+      "files": [
+        {
+          "download_url": null,
+          "name": ".github",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/ProxyScrape/free-proxy-list/main/.gitignore",
+          "name": ".gitignore",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/ProxyScrape/free-proxy-list/main/LICENSE",
+          "name": "LICENSE",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/ProxyScrape/free-proxy-list/main/README.md",
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "proxies",
+          "type": "dir"
+        },
+        {
+          "download_url": null,
+          "name": "scripts",
+          "type": "dir"
+        }
+      ]
+    },
+    {
+      "repo": "databay-labs/free-proxy-list",
+      "canonical": "databay-labs/free-proxy-list",
+      "branch": "master",
+      "archived": false,
+      "pushed_at": "2026-10-19T10:01:10Z",
+      "license": "MIT",
+      "files": [
+        {
+          "download_url": null,
+          "name": ".github",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/databay-labs/free-proxy-list/master/.gitignore",
+          "name": ".gitignore",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/databay-labs/free-proxy-list/master/CONTRIBUTING.md",
+          "name": "CONTRIBUTING.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/databay-labs/free-proxy-list/master/LICENSE",
+          "name": "LICENSE",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/databay-labs/free-proxy-list/master/README.md",
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "by-country",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/databay-labs/free-proxy-list/master/databay-banner.png",
+          "name": "databay-banner.png",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "docs",
+          "type": "dir"
+        },
+        {
+          "download_url": null,
+          "name": "examples",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/databay-labs/free-proxy-list/master/http.txt",
+          "name": "http.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/databay-labs/free-proxy-list/master/https.txt",
+          "name": "https.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/databay-labs/free-proxy-list/master/socks4.txt",
+          "name": "socks4.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/databay-labs/free-proxy-list/master/socks5.txt",
+          "name": "socks5.txt",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "repo": "proxy-free/free-proxy-list",
+      "canonical": "proxy-free/free-proxy-list",
+      "branch": "main",
+      "archived": false,
+      "pushed_at": "2026-11-28T04:24:12Z",
+      "license": null,
+      "files": [
+        {
+          "download_url": "https://raw.githubusercontent.com/proxy-free/free-proxy-list/main/.env",
+          "name": ".env",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": ".github",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/proxy-free/free-proxy-list/main/README.md",
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/proxy-free/free-proxy-list/main/all.txt",
+          "name": "all.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/proxy-free/free-proxy-list/main/http.txt",
+          "name": "http.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/proxy-free/free-proxy-list/main/https.txt",
+          "name": "https.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/proxy-free/free-proxy-list/main/proxies.json",
+          "name": "proxies.json",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/proxy-free/free-proxy-list/main/socks4.txt",
+          "name": "socks4.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/proxy-free/free-proxy-list/main/socks5.txt",
+          "name": "socks5.txt",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "repo": "Moleway/Free-Proxy-List",
+      "error": "gh: Not Found (HTTP 404)\n"
+    },
+    {
+      "repo": "maximilianfeix/proxy-scraper",
+      "canonical": "maximilianfeix/proxy-scraper",
+      "branch": "main",
+      "archived": false,
+      "pushed_at": "2026-11-28T08:30:20Z",
+      "license": "MIT",
+      "files": [
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/.dockerignore",
+          "name": ".dockerignore",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/.gitattributes",
+          "name": ".gitattributes",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": ".github",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/.gitignore",
+          "name": ".gitignore",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/CHANGELOG.md",
+          "name": "CHANGELOG.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/CITATION.cff",
+          "name": "CITATION.cff",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/CODE_OF_CONDUCT.md",
+          "name": "CODE_OF_CONDUCT.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/CONTRIBUTING.md",
+          "name": "CONTRIBUTING.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/Dockerfile",
+          "name": "Dockerfile",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/LICENSE",
+          "name": "LICENSE",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/README.de.md",
+          "name": "README.de.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/README.es.md",
+          "name": "README.es.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/README.fr.md",
+          "name": "README.fr.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/README.md",
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/README.pt-BR.md",
+          "name": "README.pt-BR.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/README.ru.md",
+          "name": "README.ru.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/README.zh-CN.md",
+          "name": "README.zh-CN.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/SECURITY.md",
+          "name": "SECURITY.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/SUPPORT.md",
+          "name": "SUPPORT.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/action.yml",
+          "name": "action.yml",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "bot",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/compose.yaml",
+          "name": "compose.yaml",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "docs",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/glama.json",
+          "name": "glama.json",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/proxy_scraper.py",
+          "name": "proxy_scraper.py",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "proxyscraper",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/pyproject.toml",
+          "name": "pyproject.toml",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/removed.txt",
+          "name": "removed.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/requirements.txt",
+          "name": "requirements.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/maximilianfeix/proxy-scraper/main/server.json",
+          "name": "server.json",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "tests",
+          "type": "dir"
+        }
+      ]
+    },
+    {
+      "repo": "MuRongPIG/Proxy-Master",
+      "canonical": "MuRongPIG/Proxy-Master",
+      "branch": "main",
+      "archived": false,
+      "pushed_at": "2025-08-20T14:43:36Z",
+      "license": "GPL-3.0",
+      "files": [
+        {
+          "download_url": null,
+          "name": ".github",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/MuRongPIG/Proxy-Master/main/.gitignore",
+          "name": ".gitignore",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/MuRongPIG/Proxy-Master/main/LICENSE",
+          "name": "LICENSE",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/MuRongPIG/Proxy-Master/main/README.md",
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/MuRongPIG/Proxy-Master/main/checkproxy.py",
+          "name": "checkproxy.py",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/MuRongPIG/Proxy-Master/main/getproxy.py",
+          "name": "getproxy.py",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/MuRongPIG/Proxy-Master/main/http.txt",
+          "name": "http.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/MuRongPIG/Proxy-Master/main/http_checked.txt",
+          "name": "http_checked.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/MuRongPIG/Proxy-Master/main/socks4.txt",
+          "name": "socks4.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/MuRongPIG/Proxy-Master/main/socks4_checked.txt",
+          "name": "socks4_checked.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/MuRongPIG/Proxy-Master/main/socks5.txt",
+          "name": "socks5.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/MuRongPIG/Proxy-Master/main/socks5_checked.txt",
+          "name": "socks5_checked.txt",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "repo": "jiangxianli/ProxyIpLib",
+      "canonical": "jiangxianli/ProxyIpLib",
+      "branch": "master",
+      "archived": false,
+      "pushed_at": "2021-07-05T03:58:05Z",
+      "license": null,
+      "files": [
+        {
+          "download_url": "https://raw.githubusercontent.com/jiangxianli/ProxyIpLib/master/.env.example",
+          "name": ".env.example",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/jiangxianli/ProxyIpLib/master/.gitignore",
+          "name": ".gitignore",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "app",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/jiangxianli/ProxyIpLib/master/artisan",
+          "name": "artisan",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "bootstrap",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/jiangxianli/ProxyIpLib/master/composer.json",
+          "name": "composer.json",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "config",
+          "type": "dir"
+        },
+        {
+          "download_url": null,
+          "name": "database",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/jiangxianli/ProxyIpLib/master/phpunit.xml",
+          "name": "phpunit.xml",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "public",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/jiangxianli/ProxyIpLib/master/readme.md",
+          "name": "readme.md",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "resources",
+          "type": "dir"
+        },
+        {
+          "download_url": null,
+          "name": "routes",
+          "type": "dir"
+        },
+        {
+          "download_url": null,
+          "name": "storage",
+          "type": "dir"
+        },
+        {
+          "download_url": null,
+          "name": "tests",
+          "type": "dir"
+        },
+        {
+          "download_url": null,
+          "name": "vendor",
+          "type": "dir"
+        }
+      ]
+    },
+    {
+      "repo": "fate0/proxylist",
+      "canonical": "fate0/proxylist",
+      "branch": "master",
+      "archived": true,
+      "pushed_at": "2023-07-09T05:12:38Z",
+      "license": null,
+      "files": [
+        {
+          "download_url": null,
+          "name": ".github",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/fate0/proxylist/master/CNAME",
+          "name": "CNAME",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/fate0/proxylist/master/README.md",
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/fate0/proxylist/master/index.html",
+          "name": "index.html",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/fate0/proxylist/master/proxy.list",
+          "name": "proxy.list",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "repo": "proxy4parsing/proxy-list",
+      "canonical": "proxy4parsing/proxy-list",
+      "branch": "main",
+      "archived": false,
+      "pushed_at": "2024-04-27T09:00:58Z",
+      "license": null,
+      "files": [
+        {
+          "download_url": "https://raw.githubusercontent.com/proxy4parsing/proxy-list/main/README.md",
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/proxy4parsing/proxy-list/main/aproxy.txt",
+          "name": "aproxy.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/proxy4parsing/proxy-list/main/hproxy.txt",
+          "name": "hproxy.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/proxy4parsing/proxy-list/main/http.txt",
+          "name": "http.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/proxy4parsing/proxy-list/main/http_old.txt",
+          "name": "http_old.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/proxy4parsing/proxy-list/main/keys.txt",
+          "name": "keys.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/proxy4parsing/proxy-list/main/log.txt",
+          "name": "log.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/proxy4parsing/proxy-list/main/url.txt",
+          "name": "url.txt",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "repo": "roosterkid/openproxylist",
+      "canonical": "roosterkid/openproxylist",
+      "branch": "main",
+      "archived": false,
+      "pushed_at": "2026-11-28T09:00:28Z",
+      "license": null,
+      "files": [
+        {
+          "download_url": "https://raw.githubusercontent.com/roosterkid/openproxylist/main/HTTPS.txt",
+          "name": "HTTPS.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/roosterkid/openproxylist/main/HTTPS_RAW.txt",
+          "name": "HTTPS_RAW.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/roosterkid/openproxylist/main/README.md",
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/roosterkid/openproxylist/main/SOCKS4.txt",
+          "name": "SOCKS4.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/roosterkid/openproxylist/main/SOCKS4_RAW.txt",
+          "name": "SOCKS4_RAW.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/roosterkid/openproxylist/main/SOCKS5.txt",
+          "name": "SOCKS5.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/roosterkid/openproxylist/main/SOCKS5_RAW.txt",
+          "name": "SOCKS5_RAW.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/roosterkid/openproxylist/main/V2RAY.txt",
+          "name": "V2RAY.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/roosterkid/openproxylist/main/V2RAY_BASE64.txt",
+          "name": "V2RAY_BASE64.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/roosterkid/openproxylist/main/V2RAY_RAW.txt",
+          "name": "V2RAY_RAW.txt",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "repo": "hproxy-com/free-proxy-list",
+      "canonical": "hproxy-com/free-proxy-list",
+      "branch": "main",
+      "archived": false,
+      "pushed_at": "2026-11-28T09:14:15Z",
+      "license": "MIT",
+      "files": [
+        {
+          "download_url": "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/CONTRIBUTING.md",
+          "name": "CONTRIBUTING.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/LICENSE",
+          "name": "LICENSE",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/README.md",
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/all.csv",
+          "name": "all.csv",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/all.json",
+          "name": "all.json",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/all.txt",
+          "name": "all.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/anonymous.txt",
+          "name": "anonymous.txt",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "assets",
+          "type": "dir"
+        },
+        {
+          "download_url": null,
+          "name": "by-country",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/elite.txt",
+          "name": "elite.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/fast.txt",
+          "name": "fast.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/http.txt",
+          "name": "http.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/https.txt",
+          "name": "https.txt",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "i18n",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/live.csv",
+          "name": "live.csv",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/live.json",
+          "name": "live.json",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/live.txt",
+          "name": "live.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/socks4.txt",
+          "name": "socks4.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/socks5.txt",
+          "name": "socks5.txt",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "repo": "gfpcom/free-proxy-list",
+      "canonical": "gfpcom/free-proxy-list",
+      "branch": "main",
+      "archived": false,
+      "pushed_at": "2026-11-28T04:55:27Z",
+      "license": "MIT",
+      "files": [
+        {
+          "download_url": "https://raw.githubusercontent.com/gfpcom/free-proxy-list/main/.coderabbit.yaml",
+          "name": ".coderabbit.yaml",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": ".github",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/gfpcom/free-proxy-list/main/.gitignore",
+          "name": ".gitignore",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": ".vscode",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/gfpcom/free-proxy-list/main/CONTRIBUTING.md",
+          "name": "CONTRIBUTING.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/gfpcom/free-proxy-list/main/LICENSE",
+          "name": "LICENSE",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/gfpcom/free-proxy-list/main/Makefile",
+          "name": "Makefile",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/gfpcom/free-proxy-list/main/README.md",
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "cmd",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/gfpcom/free-proxy-list/main/go.mod",
+          "name": "go.mod",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/gfpcom/free-proxy-list/main/go.sum",
+          "name": "go.sum",
+          "type": "file"
+        },
+        {
+          "download_url": null,
+          "name": "internal",
+          "type": "dir"
+        },
+        {
+          "download_url": null,
+          "name": "sources",
+          "type": "dir"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/gfpcom/free-proxy-list/main/update_wiki.sh",
+          "name": "update_wiki.sh",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "repo": "VPSLabCloud/VPSLab-Free-Proxy-List",
+      "canonical": "VPSLabCloud/VPSLab-Free-Proxy-List",
+      "branch": "main",
+      "archived": false,
+      "pushed_at": "2026-11-28T09:06:32Z",
+      "license": null,
+      "files": [
+        {
+          "download_url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/README.md",
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/all_anonymous.txt",
+          "name": "all_anonymous.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/all_elite.txt",
+          "name": "all_elite.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/all_proxies.txt",
+          "name": "all_proxies.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/all_ssl.txt",
+          "name": "all_ssl.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/all_ssl_elite.txt",
+          "name": "all_ssl_elite.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/all_transparent.txt",
+          "name": "all_transparent.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/http_all.txt",
+          "name": "http_all.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/http_anonymous.txt",
+          "name": "http_anonymous.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/http_elite.txt",
+          "name": "http_elite.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/http_nossl.txt",
+          "name": "http_nossl.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/http_ssl.txt",
+          "name": "http_ssl.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/http_ssl_anonymous.txt",
+          "name": "http_ssl_anonymous.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/http_ssl_elite.txt",
+          "name": "http_ssl_elite.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/http_transparent.txt",
+          "name": "http_transparent.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/socks4_all.txt",
+          "name": "socks4_all.txt",
+          "type": "file"
+        },
+        {
+          "download_url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/socks5_all.txt",
+          "name": "socks5_all.txt",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "repo": "litportnet/free-proxy-list",
+      "canonical": "litportnet/free-proxy-list",
+      "branch": "main",
+      "archived": false,
+      "pushed_at": "2026-11-28T09:27:57Z",
+      "license": "MIT",
+      "html_url": "https://github.com/litportnet/free-proxy-list"
+    },
+    {
+      "repo": "proxmint/free-proxy-list",
+      "canonical": "proxmint/free-proxy-list",
+      "branch": "main",
+      "archived": false,
+      "pushed_at": "2026-11-28T09:26:23Z",
+      "license": "CC-BY-4.0",
+      "html_url": "https://github.com/proxmint/free-proxy-list"
+    },
+    {
+      "repo": "proxio-io/proxy-list",
+      "canonical": "proxio-io/proxy-list",
+      "branch": "main",
+      "archived": false,
+      "pushed_at": "2026-11-28T04:29:28Z",
+      "license": "NOASSERTION",
+      "html_url": "https://github.com/proxio-io/proxy-list"
+    },
+    {
+      "repo": "MADEVAL/free-proxy-list",
+      "canonical": "MADEVAL/free-proxy-list",
+      "branch": "main",
+      "archived": false,
+      "pushed_at": "2026-11-27T11:56:28Z",
+      "license": "MIT",
+      "html_url": "https://github.com/MADEVAL/free-proxy-list"
+    },
+    {
+      "repo": "Dahono-com/free-proxy-list",
+      "canonical": "Dahono-com/free-proxy-list",
+      "branch": "main",
+      "archived": false,
+      "pushed_at": "2026-11-28T07:47:29Z",
+      "license": "MIT",
+      "html_url": "https://github.com/Dahono-com/free-proxy-list"
+    },
+    {
+      "repo": "FusionProxies/free-proxy-list",
+      "canonical": "FusionProxies/free-proxy-list",
+      "branch": "main",
+      "archived": false,
+      "pushed_at": "2026-11-28T09:05:08Z",
+      "license": "MIT",
+      "html_url": "https://github.com/FusionProxies/free-proxy-list"
+    },
+    {
+      "repo": "gproxynet/free-proxy-list",
+      "canonical": "gproxynet/free-proxy-list",
+      "branch": "main",
+      "archived": false,
+      "pushed_at": "2026-11-28T09:00:03Z",
+      "license": null,
+      "html_url": "https://github.com/gproxynet/free-proxy-list"
+    },
+    {
+      "repo": "maximilianfeix/free-proxy-list",
+      "canonical": "maximilianfeix/free-proxy-list",
+      "branch": "main",
+      "archived": false,
+      "pushed_at": "2026-11-28T08:30:35Z",
+      "license": "MIT",
+      "html_url": "https://github.com/maximilianfeix/free-proxy-list"
+    }
+  ]
+}

@@ -1,0 +1,966 @@
+{
+  "generated_at_utc": "2026-11-28T09:21:09.461044+00:00",
+  "scope": "List retrieval and syntax only. No individual proxy tests. urllib uses ambient network/proxy settings; not proof of direct access. Public-address predicate is Python ipaddress, not project is_routable_ip. Overlap ignores protocol and is one observation.",
+  "body_limit_bytes": 2097152,
+  "endpoint_count": 43,
+  "results": [
+    {
+      "id": "proxifly-http",
+      "url": "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/http/data.txt",
+      "checked_at_utc": "2026-11-28T09:20:58.747397+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/http/data.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"94346c133151e9158959a0d5924ec0949e4af4ed27c5ce64614ae442a9525bc0\"",
+      "last_modified": null,
+      "bytes_read": 151407,
+      "over_2mib": false,
+      "sha256": "a2f09b7480b9ed846a4187f609e4876d602f6732486fa9d31009fbd1f9f539d6",
+      "nonempty_lines": 5849,
+      "line_formats": {
+        "uri_http": 5849
+      },
+      "syntactically_public_unique_addresses": 5849,
+      "elapsed_ms": 3500
+    },
+    {
+      "id": "proxifly-socks5",
+      "url": "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/socks5/data.txt",
+      "checked_at_utc": "2026-11-28T09:20:58.749200+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/socks5/data.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"58b56672cffacc42d65fffabe005461cab0e8b5032dda327d620463e2b64009a\"",
+      "last_modified": null,
+      "bytes_read": 164322,
+      "over_2mib": false,
+      "sha256": "acf132b04b16dfca44b258db1b525e63db8accdfcf338a79a2702b97fa6bc9aa",
+      "nonempty_lines": 5792,
+      "line_formats": {
+        "uri_socks5": 5792
+      },
+      "syntactically_public_unique_addresses": 5792,
+      "elapsed_ms": 1951
+    },
+    {
+      "id": "iplocate-http",
+      "url": "https://raw.githubusercontent.com/iplocate/free-proxy-list/main/protocols/http.txt",
+      "checked_at_utc": "2026-11-28T09:20:58.749636+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/iplocate/free-proxy-list/main/protocols/http.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"71296923b62d08a6d83b7e2660714812c1b1f1b04770258969cb65903afa52e9\"",
+      "last_modified": null,
+      "bytes_read": 14752,
+      "over_2mib": false,
+      "sha256": "cbeda12eb1e2e01571090e2f79750a9caae8743be85dcfcdf0c2eeaac65bb0a4",
+      "nonempty_lines": 782,
+      "line_formats": {
+        "bare": 782
+      },
+      "syntactically_public_unique_addresses": 782,
+      "elapsed_ms": 2209
+    },
+    {
+      "id": "iplocate-socks5",
+      "url": "https://raw.githubusercontent.com/iplocate/free-proxy-list/main/protocols/socks5.txt",
+      "checked_at_utc": "2026-11-28T09:20:58.750162+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/iplocate/free-proxy-list/main/protocols/socks5.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"5df70db4a76118cf1593aa51e7b45cb26386e012cb67533da92d9adc88414c92\"",
+      "last_modified": null,
+      "bytes_read": 9615,
+      "over_2mib": false,
+      "sha256": "536a6e061ebca26363b0a86679621efb797f93f188069d90be7ee867e59d16e7",
+      "nonempty_lines": 503,
+      "line_formats": {
+        "bare": 503
+      },
+      "syntactically_public_unique_addresses": 503,
+      "elapsed_ms": 1646
+    },
+    {
+      "id": "speedx-http",
+      "url": "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt",
+      "checked_at_utc": "2026-11-28T09:20:58.750986+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/http.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"ece48d669decaaffe57f3186f2606e92eae1a2520251d2eb720402b8f24eb463\"",
+      "last_modified": null,
+      "bytes_read": 47629,
+      "over_2mib": false,
+      "sha256": "fbaea9cb3043470670ca6632462d924359a93a1c218fa9d016db00f204e7cb31",
+      "nonempty_lines": 2525,
+      "line_formats": {
+        "bare": 2525
+      },
+      "syntactically_public_unique_addresses": 2525,
+      "elapsed_ms": 3083
+    },
+    {
+      "id": "speedx-socks5",
+      "url": "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/socks5.txt",
+      "checked_at_utc": "2026-11-28T09:21:00.396642+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/TheSpeedX/PROXY-List/master/socks5.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"ee3d8b939e6d0d2dd4ce4d2caba89b2a2cdd5f32862fbb9d01b2aa8578d008d4\"",
+      "last_modified": null,
+      "bytes_read": 41446,
+      "over_2mib": false,
+      "sha256": "d42b7d8037e1ba0e3dff0640e2ab6354c865847f22a2f357fc15ada979247a46",
+      "nonempty_lines": 2186,
+      "line_formats": {
+        "bare": 2186
+      },
+      "syntactically_public_unique_addresses": 2186,
+      "elapsed_ms": 2019
+    },
+    {
+      "id": "hookzof-socks5",
+      "url": "https://raw.githubusercontent.com/hookzof/socks5_list/master/proxy.txt",
+      "checked_at_utc": "2026-11-28T09:21:00.700788+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/hookzof/socks5_list/master/proxy.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"e214535b8a909e6038c448b840edec5fcf7ce9668a592d41f5a82db6ac7d843d\"",
+      "last_modified": null,
+      "bytes_read": 112194,
+      "over_2mib": false,
+      "sha256": "e46a48211c3e123f458e88981f7a94f77dedb0b926416e819cc807439b214c3f",
+      "nonempty_lines": 5792,
+      "line_formats": {
+        "bare": 5792
+      },
+      "syntactically_public_unique_addresses": 5792,
+      "elapsed_ms": 1885
+    },
+    {
+      "id": "mmpx12-http",
+      "url": "https://raw.githubusercontent.com/mmpx12/proxy-list/master/http.txt",
+      "checked_at_utc": "2026-11-28T09:21:00.958710+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/mmpx12/proxy-list/master/http.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"2a760ed50bd426c171626c3fdec396fe90101c34331e2b8068e9e0951e1622f4\"",
+      "last_modified": null,
+      "bytes_read": 8419,
+      "over_2mib": false,
+      "sha256": "208d3ef9a5758b85011447d3e60c806336f027284184d41194f2abb8122f7baf",
+      "nonempty_lines": 441,
+      "line_formats": {
+        "other": 1,
+        "bare": 440
+      },
+      "syntactically_public_unique_addresses": 440,
+      "elapsed_ms": 1986
+    },
+    {
+      "id": "mmpx12-socks5",
+      "url": "https://raw.githubusercontent.com/mmpx12/proxy-list/master/socks5.txt",
+      "checked_at_utc": "2026-11-28T09:21:01.835105+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/mmpx12/proxy-list/master/socks5.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"addeb513b4b16481c317c89902b3b2d796c8450fbcdf994f99106de1f9ccbbc5\"",
+      "last_modified": null,
+      "bytes_read": 5538,
+      "over_2mib": false,
+      "sha256": "d247dc49582335e458ca8a916212f1529929232f0188fdeca80f3fdf5e622593",
+      "nonempty_lines": 280,
+      "line_formats": {
+        "other": 1,
+        "bare": 279
+      },
+      "syntactically_public_unique_addresses": 279,
+      "elapsed_ms": 1169
+    },
+    {
+      "id": "vakhov-http",
+      "url": "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/http.txt",
+      "checked_at_utc": "2026-11-28T09:21:02.248557+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/http.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"d51bf0552118cafe330b7e5af5ea39d875692d30e2be41276090aa270733dac8\"",
+      "last_modified": null,
+      "bytes_read": 9789,
+      "over_2mib": false,
+      "sha256": "1c1ce084067aecefd6a9a5a9608adbbcc8ec04a30c7ee1fb149351cd7a8af34a",
+      "nonempty_lines": 528,
+      "line_formats": {
+        "bare": 528
+      },
+      "syntactically_public_unique_addresses": 524,
+      "elapsed_ms": 1133
+    },
+    {
+      "id": "vakhov-socks5",
+      "url": "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/socks5.txt",
+      "checked_at_utc": "2026-11-28T09:21:02.415904+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/vakhov/fresh-proxy-list/master/socks5.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"1c9e10947ddb86c86ce6638a1e95152e0ced34f0b23a4a026d9e2b130d493f97\"",
+      "last_modified": null,
+      "bytes_read": 436,
+      "over_2mib": false,
+      "sha256": "7ea22c7a57560d86ebf07408e59f58755824dcd5dafdc3681ab2be95fbee2d1e",
+      "nonempty_lines": 21,
+      "line_formats": {
+        "bare": 21
+      },
+      "syntactically_public_unique_addresses": 21,
+      "elapsed_ms": 1179
+    },
+    {
+      "id": "thordata-http",
+      "url": "https://raw.githubusercontent.com/Thordata/awesome-free-proxy-list/main/proxies/http.txt",
+      "checked_at_utc": "2026-11-28T09:21:02.586726+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/Thordata/awesome-free-proxy-list/main/proxies/http.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"2f4e961d2c297aeb31d2b9c1dfee4335221b0da599b24840bccebb7511637499\"",
+      "last_modified": null,
+      "bytes_read": 1490,
+      "over_2mib": false,
+      "sha256": "63d5e0d31a9560ac5b2dd418620e936f8c852ef0a7b455c969725dfeac80449d",
+      "nonempty_lines": 77,
+      "line_formats": {
+        "bare": 77
+      },
+      "syntactically_public_unique_addresses": 77,
+      "elapsed_ms": 1070
+    },
+    {
+      "id": "thordata-top-trusted",
+      "url": "https://raw.githubusercontent.com/Thordata/awesome-free-proxy-list/main/proxies/top-trusted.txt",
+      "checked_at_utc": "2026-11-28T09:21:02.945586+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/Thordata/awesome-free-proxy-list/main/proxies/top-trusted.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"877fe06dfa5033e2ca677cc135d0db82ac019968fa09997697d05fcf5b5b8f6d\"",
+      "last_modified": null,
+      "bytes_read": 286,
+      "over_2mib": false,
+      "sha256": "e097c04030e2cc61631cae2dafcc0badcea0ab29b977b25063545904ee837f43",
+      "nonempty_lines": 15,
+      "line_formats": {
+        "bare": 15
+      },
+      "syntactically_public_unique_addresses": 15,
+      "elapsed_ms": 1081
+    },
+    {
+      "id": "proxyscrape-http-mirror",
+      "url": "https://raw.githubusercontent.com/ProxyScrape/free-proxy-list/main/proxies/protocols/http/data.txt",
+      "checked_at_utc": "2026-11-28T09:21:03.004176+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/ProxyScrape/free-proxy-list/main/proxies/protocols/http/data.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"ff52a7e1a2c222e284057b9ff0674131066e3c39f07035ee0a71d238324e42ac\"",
+      "last_modified": null,
+      "bytes_read": 17038,
+      "over_2mib": false,
+      "sha256": "20cbea8e5a308df5ec75888596496bbcdb6374d5e030126e2e93b2d7da6232c4",
+      "nonempty_lines": 658,
+      "line_formats": {
+        "uri_http": 658
+      },
+      "syntactically_public_unique_addresses": 658,
+      "elapsed_ms": 1738
+    },
+    {
+      "id": "proxyscrape-socks5-mirror",
+      "url": "https://raw.githubusercontent.com/ProxyScrape/free-proxy-list/main/proxies/protocols/socks5/data.txt",
+      "checked_at_utc": "2026-11-28T09:21:03.381631+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/ProxyScrape/free-proxy-list/main/proxies/protocols/socks5/data.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"e242f09f06a20bd9dca1f8c56c29248773b8331c854838b98d76da220e6b3769\"",
+      "last_modified": null,
+      "bytes_read": 15821,
+      "over_2mib": false,
+      "sha256": "b3e9019b3c089ccb19d8861c5832e347bf3959313ad3857fd15fb0dd10105649",
+      "nonempty_lines": 573,
+      "line_formats": {
+        "uri_socks5": 573
+      },
+      "syntactically_public_unique_addresses": 573,
+      "elapsed_ms": 1378
+    },
+    {
+      "id": "hproxy-http",
+      "url": "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/http.txt",
+      "checked_at_utc": "2026-11-28T09:21:03.595029+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/http.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"155de4236dedca1c66766047c47df6304cea00284962e0cda2cac9c90ae4b789\"",
+      "last_modified": null,
+      "bytes_read": 41328,
+      "over_2mib": false,
+      "sha256": "ed433f7092f8a59fbf12a07ca9929753ad0cd0e1723b7ea58f9c3f52e5608d85",
+      "nonempty_lines": 2181,
+      "line_formats": {
+        "bare": 2181
+      },
+      "syntactically_public_unique_addresses": 2181,
+      "elapsed_ms": 1489
+    },
+    {
+      "id": "hproxy-socks5",
+      "url": "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/socks5.txt",
+      "checked_at_utc": "2026-11-28T09:21:03.657253+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/hproxy-com/free-proxy-list/main/socks5.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"8670e9694e9c7c4692fb8f2826029526170a61c66b95fa530d58c3c948599473\"",
+      "last_modified": null,
+      "bytes_read": 9291,
+      "over_2mib": false,
+      "sha256": "0c7c7d21873c9030ec1cad9bcc04f930a8b0c43f04a72c6c4150eb37711b0c4e",
+      "nonempty_lines": 477,
+      "line_formats": {
+        "bare": 477
+      },
+      "syntactically_public_unique_addresses": 477,
+      "elapsed_ms": 1772
+    },
+    {
+      "id": "kangproxy-http",
+      "url": "https://raw.githubusercontent.com/officialputuid/KangProxy/main/http/http.txt",
+      "checked_at_utc": "2026-11-28T09:21:04.027100+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/officialputuid/KangProxy/main/http/http.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"bbcb2b43af3527027137279854832218c9decf289af1f895d8df43e544231ca2\"",
+      "last_modified": null,
+      "bytes_read": 41280,
+      "over_2mib": false,
+      "sha256": "1cbf37609182bf1973b9713a756d4a9b18f115c27f34f78a6ffa667660961694",
+      "nonempty_lines": 2159,
+      "line_formats": {
+        "bare": 2158,
+        "other": 1
+      },
+      "syntactically_public_unique_addresses": 2063,
+      "elapsed_ms": 2939
+    },
+    {
+      "id": "kangproxy-socks5",
+      "url": "https://raw.githubusercontent.com/officialputuid/KangProxy/main/socks5/socks5.txt",
+      "checked_at_utc": "2026-11-28T09:21:04.742690+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/officialputuid/KangProxy/main/socks5/socks5.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"21ae4fe4bb4498b98cfa882e0708787e428384616cc93227368bd96b20bde9da\"",
+      "last_modified": null,
+      "bytes_read": 14010,
+      "over_2mib": false,
+      "sha256": "278e51a9e39062dfda412bad7ba31716d1123b62830cad8ae2c843a6feb8d471",
+      "nonempty_lines": 697,
+      "line_formats": {
+        "bare": 664,
+        "other": 33
+      },
+      "syntactically_public_unique_addresses": 642,
+      "elapsed_ms": 1286
+    },
+    {
+      "id": "vpslab-http-elite",
+      "url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/http_elite.txt",
+      "checked_at_utc": "2026-11-28T09:21:04.760375+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/http_elite.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"2a901cb707928a47c0239412c1e6c28fd7982f527ea166d1d6cb88db13cda67f\"",
+      "last_modified": null,
+      "bytes_read": 3723,
+      "over_2mib": false,
+      "sha256": "847f7689ef8430af7a1865bdca61084621f15f23c3c5b196bbdfaca61d028688",
+      "nonempty_lines": 173,
+      "line_formats": {
+        "bare": 173
+      },
+      "syntactically_public_unique_addresses": 173,
+      "elapsed_ms": 903
+    },
+    {
+      "id": "vpslab-socks5",
+      "url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/socks5_all.txt",
+      "checked_at_utc": "2026-11-28T09:21:05.084724+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/VPSLabCloud/VPSLab-Free-Proxy-List/main/socks5_all.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"2045996caf046cfa7e2c2732567aba2c93ee9c4d5bfebdbfa76fb2ab7c8d5b7d\"",
+      "last_modified": null,
+      "bytes_read": 9230,
+      "over_2mib": false,
+      "sha256": "34f937b657d9175445a1d79d9ffedd31de76d4c8a36e42ae9c5ef50e1d082426",
+      "nonempty_lines": 437,
+      "line_formats": {
+        "bare": 437
+      },
+      "syntactically_public_unique_addresses": 437,
+      "elapsed_ms": 1141
+    },
+    {
+      "id": "maximilian-http",
+      "url": "https://raw.githubusercontent.com/maximilianfeix/free-proxy-list/main/http.txt",
+      "checked_at_utc": "2026-11-28T09:21:05.429479+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/maximilianfeix/free-proxy-list/main/http.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"60ac1c0a9a13c154881cd99b112999ba0a0b6fdb661c1a65fc272a82da147c63\"",
+      "last_modified": null,
+      "bytes_read": 4122,
+      "over_2mib": false,
+      "sha256": "12ef8539c9f85a4f9e826e8d57109b583299ab7e181a486091534a6869bd098e",
+      "nonempty_lines": 219,
+      "line_formats": {
+        "bare": 219
+      },
+      "syntactically_public_unique_addresses": 219,
+      "elapsed_ms": 979
+    },
+    {
+      "id": "maximilian-stable",
+      "url": "https://raw.githubusercontent.com/maximilianfeix/free-proxy-list/main/stable.txt",
+      "checked_at_utc": "2026-11-28T09:21:05.663851+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/maximilianfeix/free-proxy-list/main/stable.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"d78111716ad5790927c1ab0bdc5712a5ebdc4371aa3c0bcefcc68df8dd503085\"",
+      "last_modified": null,
+      "bytes_read": 1859,
+      "over_2mib": false,
+      "sha256": "2029a803fae9a2aa87fe1d08b4449672266d3fa6ba7a35ffdf2a9f555fb7aca2",
+      "nonempty_lines": 71,
+      "line_formats": {
+        "uri_socks5": 4,
+        "uri_socks4": 10,
+        "uri_http": 57
+      },
+      "syntactically_public_unique_addresses": 67,
+      "elapsed_ms": 1754
+    },
+    {
+      "id": "databay-http",
+      "url": "https://raw.githubusercontent.com/databay-labs/free-proxy-list/master/http.txt",
+      "checked_at_utc": "2026-11-28T09:21:06.028750+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/databay-labs/free-proxy-list/master/http.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"1338b12d185125443c976b3d9954b4569b05b20cac61b108ceabf1a2cab0eada\"",
+      "last_modified": null,
+      "bytes_read": 131946,
+      "over_2mib": false,
+      "sha256": "ed19d84877f3a56c1c156f21788513b776c081b3eed65c93ab5128662b5bed51",
+      "nonempty_lines": 6903,
+      "line_formats": {
+        "bare": 6903
+      },
+      "syntactically_public_unique_addresses": 6903,
+      "elapsed_ms": 1754
+    },
+    {
+      "id": "zaeem-http",
+      "url": "https://raw.githubusercontent.com/Zaeem20/FREE_PROXIES_LIST/master/http.txt",
+      "checked_at_utc": "2026-11-28T09:21:06.225939+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/Zaeem20/FREE_PROXIES_LIST/master/http.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"237781c39d580719728ffb0af41be5de2039ed5a496c703c38d5dcc1525bfd73\"",
+      "last_modified": null,
+      "bytes_read": 1551,
+      "over_2mib": false,
+      "sha256": "15782ffd8298dee0b73d720e2fa9811fec014c753611f059b57227f5e6445ecf",
+      "nonempty_lines": 82,
+      "line_formats": {
+        "bare": 82
+      },
+      "syntactically_public_unique_addresses": 82,
+      "elapsed_ms": 1201
+    },
+    {
+      "id": "dahono-socks5",
+      "url": "https://raw.githubusercontent.com/Dahono-com/free-proxy-list/main/proxies/socks5.txt",
+      "checked_at_utc": "2026-11-28T09:21:06.409161+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/Dahono-com/free-proxy-list/main/proxies/socks5.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"8670e9694e9c7c4692fb8f2826029526170a61c66b95fa530d58c3c948599473\"",
+      "last_modified": null,
+      "bytes_read": 9291,
+      "over_2mib": false,
+      "sha256": "0c7c7d21873c9030ec1cad9bcc04f930a8b0c43f04a72c6c4150eb37711b0c4e",
+      "nonempty_lines": 477,
+      "line_formats": {
+        "bare": 477
+      },
+      "syntactically_public_unique_addresses": 477,
+      "elapsed_ms": 1382
+    },
+    {
+      "id": "fusion-http",
+      "url": "https://raw.githubusercontent.com/FusionProxies/free-proxy-list/main/proxies/http.txt",
+      "checked_at_utc": "2026-11-28T09:21:06.966721+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/FusionProxies/free-proxy-list/main/proxies/http.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"9426ba7f8d31e52e74ee402eb63962e73851cb73d76c647ff6ec3b7b6dc46664\"",
+      "last_modified": null,
+      "bytes_read": 64709,
+      "over_2mib": false,
+      "sha256": "b5d353f339f8376ebe7c045c5c9de7cecbde564c8f2914dbd58488998cd95a83",
+      "nonempty_lines": 3439,
+      "line_formats": {
+        "bare": 3439
+      },
+      "syntactically_public_unique_addresses": 3439,
+      "elapsed_ms": 1640
+    },
+    {
+      "id": "gproxy-http",
+      "url": "https://raw.githubusercontent.com/gproxynet/free-proxy-list/main/http.txt",
+      "checked_at_utc": "2026-11-28T09:21:07.417939+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/gproxynet/free-proxy-list/main/http.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"aae1d56222a9cafc63743594c537cd2e698c0090a4e3f7d75bd425ddd0a66100\"",
+      "last_modified": null,
+      "bytes_read": 0,
+      "over_2mib": false,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "nonempty_lines": 0,
+      "line_formats": {},
+      "syntactically_public_unique_addresses": 0,
+      "elapsed_ms": 2029
+    },
+    {
+      "id": "proxy-free-http",
+      "url": "https://raw.githubusercontent.com/proxy-free/free-proxy-list/main/http.txt",
+      "checked_at_utc": "2026-11-28T09:21:07.427024+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/proxy-free/free-proxy-list/main/http.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"6c575149aca057d64717eb0298c14d8d74a376c56619b6c14738167111046d71\"",
+      "last_modified": null,
+      "bytes_read": 11991,
+      "over_2mib": false,
+      "sha256": "afe41fcaba07c2d1cfa2d67fc62384aeb6631aa97ccc04f86c1c377da81774d0",
+      "nonempty_lines": 636,
+      "line_formats": {
+        "bare": 636
+      },
+      "syntactically_public_unique_addresses": 636,
+      "elapsed_ms": 1103
+    },
+    {
+      "id": "openproxylist-existing-mirror",
+      "url": "https://raw.githubusercontent.com/roosterkid/openproxylist/main/SOCKS5_RAW.txt",
+      "checked_at_utc": "2026-11-28T09:21:07.783007+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/roosterkid/openproxylist/main/SOCKS5_RAW.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"11d3f9793b89e615cffff22cd6fa9e403e695d2bb0b827af1743077e6ddcf718\"",
+      "last_modified": null,
+      "bytes_read": 137,
+      "over_2mib": false,
+      "sha256": "d7d4abb76d1b1df4a2c88661a0e66dce31d7d0cbf1a9be4a8f11de80ad63255b",
+      "nonempty_lines": 7,
+      "line_formats": {
+        "bare": 7
+      },
+      "syntactically_public_unique_addresses": 7,
+      "elapsed_ms": 1115
+    },
+    {
+      "id": "litport-http",
+      "url": "https://raw.githubusercontent.com/litportnet/free-proxy-list/live/proxies/http.txt",
+      "checked_at_utc": "2026-11-28T09:23:43.935600+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/litportnet/free-proxy-list/live/proxies/http.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"1186892c39881c1c1959cc0c9b373fd747de05876aca4801b4486f5a522ab2cd\"",
+      "last_modified": null,
+      "bytes_read": 25481,
+      "over_2mib": false,
+      "sha256": "ba265b99e96ec67f1d7d4adf1b22549b0af2e12fdd603446ad4c577beaef7d3b",
+      "nonempty_lines": 1385,
+      "line_formats": {
+        "bare": 1385
+      },
+      "syntactically_public_unique_addresses": 1385,
+      "elapsed_ms": 1108
+    },
+    {
+      "id": "litport-socks5",
+      "url": "https://raw.githubusercontent.com/litportnet/free-proxy-list/live/proxies/socks5.txt",
+      "checked_at_utc": "2026-11-28T09:23:43.936481+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/litportnet/free-proxy-list/live/proxies/socks5.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"a649ffe7e6a0783940e889581e297637e8954991d0ecbd00979ff4ff6aec11da\"",
+      "last_modified": null,
+      "bytes_read": 7039,
+      "over_2mib": false,
+      "sha256": "aa4b6b07d915ef8a9993d3ac9f4cb829b1ccd95a58f5092693d03a336dbcbb26",
+      "nonempty_lines": 363,
+      "line_formats": {
+        "bare": 363
+      },
+      "syntactically_public_unique_addresses": 363,
+      "elapsed_ms": 1145
+    },
+    {
+      "id": "litport-stable",
+      "url": "https://raw.githubusercontent.com/litportnet/free-proxy-list/live/proxies/stable.txt",
+      "checked_at_utc": "2026-11-28T09:23:43.937209+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/litportnet/free-proxy-list/live/proxies/stable.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"e7723125b0293385c15d36e0a70bebff36e788e2928622b2433eab3262091fa4\"",
+      "last_modified": null,
+      "bytes_read": 23100,
+      "over_2mib": false,
+      "sha256": "ec7680bf429eec43e1e8d7d710196a2de90fffe907062bb8756c8fccd68bcad7",
+      "nonempty_lines": 894,
+      "line_formats": {
+        "uri_http": 649,
+        "uri_socks4": 120,
+        "uri_socks5": 125
+      },
+      "syntactically_public_unique_addresses": 779,
+      "elapsed_ms": 1976
+    },
+    {
+      "id": "proxmint-http",
+      "url": "https://raw.githubusercontent.com/proxmint/free-proxy-list/main/proxies/http.txt",
+      "checked_at_utc": "2026-11-28T09:23:43.938856+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/proxmint/free-proxy-list/main/proxies/http.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"f036cc15f43b99cee45c25f3f827cb04df94113505da9a493b86165710e4a3ae\"",
+      "last_modified": null,
+      "bytes_read": 10645,
+      "over_2mib": false,
+      "sha256": "cde34597dd21ab8163f05c04a863568073d64e6e3470b98a155dd6a9d688a258",
+      "nonempty_lines": 550,
+      "line_formats": {
+        "bare": 550
+      },
+      "syntactically_public_unique_addresses": 550,
+      "elapsed_ms": 1702
+    },
+    {
+      "id": "proxmint-socks5",
+      "url": "https://raw.githubusercontent.com/proxmint/free-proxy-list/main/proxies/socks5.txt",
+      "checked_at_utc": "2026-11-28T09:23:45.043381+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/proxmint/free-proxy-list/main/proxies/socks5.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"4d7e79cf5d1e4087273f7efbab4672f8c75c61177cc4bdf5a053f72165ac2e46\"",
+      "last_modified": null,
+      "bytes_read": 2749,
+      "over_2mib": false,
+      "sha256": "438f51a664343039e2942b375f85c6ff87236433c0746bc556c5358ec9b73e7a",
+      "nonempty_lines": 143,
+      "line_formats": {
+        "bare": 143
+      },
+      "syntactically_public_unique_addresses": 143,
+      "elapsed_ms": 1992
+    },
+    {
+      "id": "proxio-http",
+      "url": "https://raw.githubusercontent.com/proxio-io/proxy-list/main/http.txt",
+      "checked_at_utc": "2026-11-28T09:23:45.081646+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/proxio-io/proxy-list/main/http.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"5a3fa66f0f528fb4a0dd136300d187b19ba3f5e14d6e8e0dbd6bfbaf94270c21\"",
+      "last_modified": null,
+      "bytes_read": 112802,
+      "over_2mib": false,
+      "sha256": "6fd0c83dde59eed69c95ac699194905fde8dc3cbc953559fd771d5f7883e78e1",
+      "nonempty_lines": 5934,
+      "line_formats": {
+        "bare": 5934
+      },
+      "syntactically_public_unique_addresses": 5934,
+      "elapsed_ms": 3329
+    },
+    {
+      "id": "proxio-socks5",
+      "url": "https://raw.githubusercontent.com/proxio-io/proxy-list/main/socks5.txt",
+      "checked_at_utc": "2026-11-28T09:23:45.641076+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/proxio-io/proxy-list/main/socks5.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"c80bf784e8e959497f5673b5e50d4c862a747829bf0c1813ab8c43d1c776f807\"",
+      "last_modified": null,
+      "bytes_read": 16305,
+      "over_2mib": false,
+      "sha256": "3ae120ec7f2903c1924555372c1bb34402e2168235faac008e80b848ac30f2aa",
+      "nonempty_lines": 846,
+      "line_formats": {
+        "bare": 846
+      },
+      "syntactically_public_unique_addresses": 846,
+      "elapsed_ms": 2066
+    },
+    {
+      "id": "proxifly-https",
+      "url": "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/https/data.txt",
+      "checked_at_utc": "2026-11-28T09:23:45.913292+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/https/data.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"6bd6b6daf845afbee8b6892ccceac0c17e0156df364df9b675be8d0e958f7498\"",
+      "last_modified": null,
+      "bytes_read": 23517,
+      "over_2mib": false,
+      "sha256": "acfddcc59212587f9f119231365d6548186216479d49e4d9a0148d2bac48a616",
+      "nonempty_lines": 888,
+      "line_formats": {
+        "uri_https": 888
+      },
+      "syntactically_public_unique_addresses": 888,
+      "elapsed_ms": 1195
+    },
+    {
+      "id": "iplocate-all",
+      "url": "https://raw.githubusercontent.com/iplocate/free-proxy-list/main/all-proxies.txt",
+      "checked_at_utc": "2026-11-28T09:23:47.035529+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/iplocate/free-proxy-list/main/all-proxies.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"1848e8316ee71f14bd27b901af0de382b299c3ea8f49d9ad67874da7b5c1d360\"",
+      "last_modified": null,
+      "bytes_read": 38983,
+      "over_2mib": false,
+      "sha256": "53466941e98529dc4da153cb5c88635cc887621ae1354cf2c6d8dc60618464e7",
+      "nonempty_lines": 1450,
+      "line_formats": {
+        "uri_socks4": 134,
+        "uri_http": 782,
+        "uri_socks5": 503,
+        "uri_https": 31
+      },
+      "syntactically_public_unique_addresses": 1450,
+      "elapsed_ms": 1245
+    },
+    {
+      "id": "monosans-existing-http",
+      "url": "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/http.txt",
+      "checked_at_utc": "2026-11-28T09:23:47.108627+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/http.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"900f58baaaf51e4b3fd220719ff152038333c33e8bd4918ff5f9a58c0b194043\"",
+      "last_modified": null,
+      "bytes_read": 25903,
+      "over_2mib": false,
+      "sha256": "e2d63d7800f42c9632e9307f430c3b6023d93abbfd54a0740e887f88c9d77da8",
+      "nonempty_lines": 1344,
+      "line_formats": {
+        "bare": 1344
+      },
+      "syntactically_public_unique_addresses": 1344,
+      "elapsed_ms": 1161
+    },
+    {
+      "id": "monosans-existing-socks5",
+      "url": "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/socks5.txt",
+      "checked_at_utc": "2026-11-28T09:23:47.707935+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/monosans/proxy-list/main/proxies/socks5.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"3175c8c0d9590ce06de86240445a3b9d7dc0bde974f184627feb881285b6a089\"",
+      "last_modified": null,
+      "bytes_read": 4402,
+      "over_2mib": false,
+      "sha256": "de16cc9afe3ddf07f050fd4a87751ada3d4e0aafb1b563c1e5f6f98bd0732da7",
+      "nonempty_lines": 190,
+      "line_formats": {
+        "bare": 158,
+        "other": 32
+      },
+      "syntactically_public_unique_addresses": 158,
+      "elapsed_ms": 977
+    },
+    {
+      "id": "relayglass-existing-http",
+      "url": "https://raw.githubusercontent.com/relayglass/free-proxy-list/main/protocol/http/http.txt",
+      "checked_at_utc": "2026-11-28T09:23:48.269934+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/relayglass/free-proxy-list/main/protocol/http/http.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"1cd80a6a60d2552e4a912631c88a8a6be4169c03658d6eb66bff235f6e2461f2\"",
+      "last_modified": null,
+      "bytes_read": 2810,
+      "over_2mib": false,
+      "sha256": "53ce9d91f4ee09f7419b62d28b846707b2dd37d5047995c81eb198641bd415dd",
+      "nonempty_lines": 152,
+      "line_formats": {
+        "bare": 152
+      },
+      "syntactically_public_unique_addresses": 152,
+      "elapsed_ms": 1618
+    },
+    {
+      "id": "madeval-http",
+      "url": "https://raw.githubusercontent.com/MADEVAL/free-proxy-list/main/http.txt",
+      "checked_at_utc": "2026-11-28T09:23:48.280845+00:00",
+      "http_status": 200,
+      "final_url": "https://raw.githubusercontent.com/MADEVAL/free-proxy-list/main/http.txt",
+      "content_type": "text/plain; charset=utf-8",
+      "etag": "\"ec8c85a4da12f31fad69ea2fc268c7744fc9886619ebbbc975be11219dbd676f\"",
+      "last_modified": null,
+      "bytes_read": 2097153,
+      "over_2mib": true,
+      "sha256": "5ef7c5689ade009a7f6b57b1ea46524ea22792d8a69cf2175d7188fc30688050",
+      "elapsed_ms": 9470
+    }
+  ],
+  "high_overlap_pairs": [
+    {
+      "a": "proxifly-http",
+      "b": "speedx-http",
+      "intersection_addresses": 2299,
+      "fraction_of_smaller": 0.9105
+    },
+    {
+      "a": "proxifly-http",
+      "b": "speedx-socks5",
+      "intersection_addresses": 1538,
+      "fraction_of_smaller": 0.7036
+    },
+    {
+      "a": "proxifly-http",
+      "b": "vakhov-http",
+      "intersection_addresses": 524,
+      "fraction_of_smaller": 1.0
+    },
+    {
+      "a": "proxifly-http",
+      "b": "thordata-http",
+      "intersection_addresses": 56,
+      "fraction_of_smaller": 0.7273
+    },
+    {
+      "a": "proxifly-http",
+      "b": "thordata-top-trusted",
+      "intersection_addresses": 12,
+      "fraction_of_smaller": 0.8
+    },
+    {
+      "a": "proxifly-http",
+      "b": "proxy-free-http",
+      "intersection_addresses": 471,
+      "fraction_of_smaller": 0.7406
+    },
+    {
+      "a": "proxifly-socks5",
+      "b": "hookzof-socks5",
+      "intersection_addresses": 5792,
+      "fraction_of_smaller": 1.0
+    },
+    {
+      "a": "proxifly-socks5",
+      "b": "vakhov-socks5",
+      "intersection_addresses": 21,
+      "fraction_of_smaller": 1.0
+    },
+    {
+      "a": "proxifly-socks5",
+      "b": "openproxylist-existing-mirror",
+      "intersection_addresses": 6,
+      "fraction_of_smaller": 0.8571
+    },
+    {
+      "a": "speedx-http",
+      "b": "speedx-socks5",
+      "intersection_addresses": 1738,
+      "fraction_of_smaller": 0.7951
+    },
+    {
+      "a": "speedx-http",
+      "b": "thordata-top-trusted",
+      "intersection_addresses": 12,
+      "fraction_of_smaller": 0.8
+    },
+    {
+      "a": "speedx-socks5",
+      "b": "mmpx12-socks5",
+      "intersection_addresses": 279,
+      "fraction_of_smaller": 1.0
+    },
+    {
+      "a": "speedx-socks5",
+      "b": "thordata-top-trusted",
+      "intersection_addresses": 13,
+      "fraction_of_smaller": 0.8667
+    },
+    {
+      "a": "hookzof-socks5",
+      "b": "vakhov-socks5",
+      "intersection_addresses": 21,
+      "fraction_of_smaller": 1.0
+    },
+    {
+      "a": "hookzof-socks5",
+      "b": "openproxylist-existing-mirror",
+      "intersection_addresses": 6,
+      "fraction_of_smaller": 0.8571
+    },
+    {
+      "a": "vakhov-http",
+      "b": "fusion-http",
+      "intersection_addresses": 524,
+      "fraction_of_smaller": 1.0
+    },
+    {
+      "a": "thordata-http",
+      "b": "thordata-top-trusted",
+      "intersection_addresses": 13,
+      "fraction_of_smaller": 0.8667
+    },
+    {
+      "a": "thordata-top-trusted",
+      "b": "hproxy-http",
+      "intersection_addresses": 12,
+      "fraction_of_smaller": 0.8
+    },
+    {
+      "a": "hproxy-socks5",
+      "b": "dahono-socks5",
+      "intersection_addresses": 477,
+      "fraction_of_smaller": 1.0
+    },
+    {
+      "a": "kangproxy-http",
+      "b": "fusion-http",
+      "intersection_addresses": 2063,
+      "fraction_of_smaller": 1.0
+    },
+    {
+      "a": "maximilian-http",
+      "b": "maximilian-stable",
+      "intersection_addresses": 57,
+      "fraction_of_smaller": 0.8507
+    },
+    {
+      "a": "zaeem-http",
+      "b": "fusion-http",
+      "intersection_addresses": 82,
+      "fraction_of_smaller": 1.0
+    }
+  ],
+  "updated_at_utc": "2026-11-28T09:23:57.754238+00:00",
+  "high_overlap_scope": "Initial 30-endpoint batch only; protocol ignored. Later endpoints were not compared with initial batch."
+}

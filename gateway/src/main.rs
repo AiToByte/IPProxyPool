@@ -164,8 +164,8 @@ use ch_sink::ChSinkWorker;
 use circuit_breaker::{PassiveCircuitBreaker, DELTA_CHANNEL};
 use dashmap::DashMap;
 use free_pool::{
-    FreePoolConfig, FreePoolWorker, API_MAX_PAGES, DEFAULT_API_URL, DEFAULT_FULL_CHECK_BASE,
-    DEFAULT_GITHUB_URL, DEFAULT_HTML_URL, DEFAULT_URI_URL,
+    select_enabled_candidates, FreePoolConfig, FreePoolWorker, API_MAX_PAGES, DEFAULT_API_URL,
+    DEFAULT_FULL_CHECK_BASE, DEFAULT_GITHUB_URL, DEFAULT_HTML_URL, DEFAULT_URI_URL,
 };
 use gateway::{is_loopback_addr, SmartProxyGateway};
 use metrics::{serve_metrics, MetricsRegistry};
@@ -890,6 +890,20 @@ async fn setup_gateway() -> Server {
             html_urls: split_env_list("FREE_HTML_URLS", DEFAULT_HTML_URL),
             github_urls: split_env_list("FREE_GITHUB_URLS", DEFAULT_GITHUB_URL),
             uri_urls: split_uri_env_list("FREE_URI_URLS", DEFAULT_URI_URL),
+            // New catalog sources require an explicit comma-separated ID allowlist.
+            // Empty means no researched candidate is activated.
+            candidate_sources: select_enabled_candidates(
+                &env_str("FREE_SOURCE_IDS", "")
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|id| !id.is_empty())
+                    .map(str::to_string)
+                    .collect::<Vec<_>>(),
+            )
+            .unwrap_or_else(|error| {
+                log::error!("[FreePool] invalid FREE_SOURCE_IDS: {error}");
+                Vec::new()
+            }),
             fetch_interval: env_secs("FREE_FETCH_INTERVAL_SECS", 600),
             ttl: clamp_free_ttl(env_secs("FREE_TTL_SECS", 1800)),
             verify_timeout: env_secs("FREE_VERIFY_TIMEOUT_SECS", 3),

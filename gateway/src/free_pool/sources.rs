@@ -134,6 +134,7 @@ impl Source for ApiSource {
     }
 
     async fn fetch(&self, client: &reqwest::Client) -> Result<FetchOutcome, String> {
+        super::ensure_safe_source_url(&self.url).await?;
         if self.pages <= 1 {
             match conditional_get(client, &self.url, &self.etag, &self.last_modified).await? {
                 Some(body) => Ok(FetchOutcome::nodes(Self::parse(self.name, &body))),
@@ -166,28 +167,36 @@ impl ApiSource {
             Ok(None) => {
                 not_modified_pages += 1;
             }
-            Err(e) => log::warn!("[FreePool] api page 1 fetch failed: {e}"),
+            Err(error) => log::warn!("[FreePool] api page 1 fetch failed: {error}"),
         }
         let futs: Vec<_> = (2..=self.pages)
             .map(|p| {
                 let url = self.page_url(p);
                 async move {
-                    let r = client.get(&url).send().await;
-                    (p, r)
+                    let checked = super::ensure_safe_source_url(&url).await;
+                    let r = match checked {
+                        Ok(()) => client.get(&url).send().await,
+                        Err(_) => return (p, None),
+                    };
+                    (p, Some(r))
                 }
             })
             .collect();
         let results = futures::future::join_all(futs).await;
         for (p, r) in results {
             match r {
-                Ok(resp) => match read_source_body(resp).await {
+                Some(Ok(resp)) => match read_source_body(resp).await {
                     Ok(body) => {
                         ok_pages += 1;
                         nodes.extend(Self::parse(self.name, &body));
                     }
                     Err(e) => log::warn!("[FreePool] api page {p} read failed: {e}"),
                 },
-                Err(e) => log::warn!("[FreePool] api page {p} fetch failed: {e}"),
+                Some(Err(error)) => log::warn!(
+                    "[FreePool] api page {p} fetch failed: {}",
+                    error.without_url()
+                ),
+                None => log::warn!("[FreePool] api page {p} rejected by source URL policy"),
             }
         }
         if ok_pages == 0 {
@@ -435,6 +444,7 @@ impl Source for UriSource {
     }
 
     async fn fetch(&self, client: &reqwest::Client) -> Result<FetchOutcome, String> {
+        super::ensure_safe_source_url(&self.url).await?;
         let mut request = client.get(&self.url);
         if let Some(etag) = self.etag.lock().clone() {
             request = request.header("If-None-Match", etag);
@@ -468,6 +478,7 @@ pub struct GitHubSource {
     pub url: String,
     pub default_proto: FreeProto,
     etag: parking_lot::Mutex<Option<String>>,
+    snapshot: parking_lot::Mutex<Vec<RawNode>>,
 }
 
 impl GitHubSource {
@@ -477,6 +488,7 @@ impl GitHubSource {
             url,
             default_proto,
             etag: parking_lot::Mutex::new(None),
+            snapshot: parking_lot::Mutex::new(Vec::new()),
         }
     }
 
@@ -484,6 +496,28 @@ impl GitHubSource {
     /// （openproxylist 按文件切分协议）；行内标记优先；octet 逐段校验＋
     /// 拒绝全零地址（openproxylist 首行 `0.0.0.0:80` 实锤）。
     pub fn parse_with(source: &str, body: &str, default_proto: FreeProto) -> Vec<RawNode> {
+        Self::parse_with_source(source, body, default_proto)
+    }
+
+    /// Parse a catalog-defined text source.  The stable catalog ID is copied
+    /// into every candidate so endpoint reordering cannot rename provenance.
+    #[allow(dead_code)]
+    pub fn parse_with_spec(spec: &SourceSpec, body: &str) -> Vec<RawNode> {
+        let default_proto = match spec.protocol {
+            ProtocolHint::Http => FreeProto::Http,
+            ProtocolHint::Https => FreeProto::Https,
+            ProtocolHint::Socks4 => FreeProto::Socks4,
+            ProtocolHint::Socks5 => FreeProto::Socks5,
+            ProtocolHint::Mixed => FreeProto::Http,
+        };
+        match spec.kind {
+            SourceKind::Text => Self::parse_with_source(spec.id.as_str(), body, default_proto),
+            SourceKind::Uri => UriSource::parse(spec.id.as_str(), body),
+            SourceKind::Json | SourceKind::HtmlTable => Vec::new(),
+        }
+    }
+
+    fn parse_with_source(source: &str, body: &str, default_proto: FreeProto) -> Vec<RawNode> {
         let mut out = Vec::new();
         let mut bogon = 0u32;
         for line in body.lines() {
@@ -544,6 +578,7 @@ impl Source for GitHubSource {
     }
 
     async fn fetch(&self, client: &reqwest::Client) -> Result<FetchOutcome, String> {
+        super::ensure_safe_source_url(&self.url).await?;
         let mut req = client.get(&self.url);
         if let Some(etag) = self.etag.lock().clone() {
             req = req.header("If-None-Match", etag);
@@ -551,9 +586,11 @@ impl Source for GitHubSource {
         let resp = req
             .send()
             .await
-            .map_err(|e| format!("GET {} failed: {e}", self.url))?;
+            .map_err(|error| format!("source request failed: {}", error.without_url()))?;
         if resp.status() == reqwest::StatusCode::NOT_MODIFIED {
-            return Ok(FetchOutcome::not_modified());
+            return Ok(FetchOutcome::not_modified_with_snapshot(
+                self.snapshot.lock().clone(),
+            ));
         }
         let etag = resp
             .headers()
@@ -561,14 +598,18 @@ impl Source for GitHubSource {
             .and_then(|header| header.to_str().ok())
             .map(str::to_owned);
         let body = read_source_body(resp).await?;
+        let nodes = Self::parse_with(self.name, &body, self.default_proto);
+        if nodes.is_empty() && !body.trim().is_empty() {
+            return Err(format!(
+                "source {} produced no parseable proxy rows",
+                self.name
+            ));
+        }
         if let Some(etag) = etag {
             *self.etag.lock() = Some(etag);
         }
-        Ok(FetchOutcome::nodes(Self::parse_with(
-            self.name,
-            &body,
-            self.default_proto,
-        )))
+        *self.snapshot.lock() = nodes.clone();
+        Ok(FetchOutcome::nodes(nodes))
     }
 }
 
@@ -607,9 +648,7 @@ pub async fn fetch_all(
         match r {
             Ok(Ok(outcome)) => {
                 guards[i].note_outcome(&outcome, tick);
-                if !outcome.not_modified {
-                    raws.extend(outcome.nodes);
-                }
+                raws.extend(outcome.nodes);
             }
             Ok(Err(e)) => {
                 // REVIEW-R2 Q4：传输失败视同零产出计入熔断（否则恒错源每轮空耗 15s 超时）。

@@ -94,6 +94,16 @@ impl FetchOutcome {
             not_modified: true,
         }
     }
+
+    /// A conditional response can carry the last successful parsed snapshot.
+    /// The worker may submit these nodes again without treating the response as
+    /// a fresh publication or a zero-yield source failure.
+    pub fn not_modified_with_snapshot(nodes: Vec<RawNode>) -> Self {
+        Self {
+            nodes,
+            not_modified: true,
+        }
+    }
 }
 
 /// 抓取源插件接口（API / HTML / GitHub 各一实现；零新依赖，错误文案 String）。
@@ -103,28 +113,37 @@ pub trait Source: Send + Sync {
     async fn fetch(&self, client: &reqwest::Client) -> Result<FetchOutcome, String>;
 }
 
-/// Read a successful source response with a hard cap on decoded bytes.
-async fn read_source_body(resp: reqwest::Response) -> Result<String, String> {
+/// Read a successful response with a hard cap on decoded bytes.
+pub(super) async fn read_limited_body(
+    resp: reqwest::Response,
+    max_bytes: usize,
+) -> Result<Vec<u8>, String> {
     if !resp.status().is_success() {
-        return Err(format!("source returned HTTP {}", resp.status()));
+        return Err(format!("upstream returned HTTP {}", resp.status()));
     }
     if resp
         .content_length()
-        .is_some_and(|len| len > MAX_SOURCE_BODY_BYTES as u64)
+        .is_some_and(|len| len > max_bytes as u64)
     {
-        return Err("source response exceeds size limit".to_string());
+        return Err("upstream response exceeds size limit".to_string());
     }
     let mut stream = resp.bytes_stream();
     let mut body = Vec::new();
     use futures::StreamExt;
     while let Some(chunk) = stream.next().await {
-        let chunk = chunk.map_err(|_| "source response read failed".to_string())?;
-        if body.len().saturating_add(chunk.len()) > MAX_SOURCE_BODY_BYTES {
-            return Err("source response exceeds size limit".to_string());
+        let chunk = chunk.map_err(|_| "upstream response read failed".to_string())?;
+        if body.len().saturating_add(chunk.len()) > max_bytes {
+            return Err("upstream response exceeds size limit".to_string());
         }
         body.extend_from_slice(&chunk);
     }
-    String::from_utf8(body).map_err(|_| "source response is not UTF-8".to_string())
+    Ok(body)
+}
+
+/// Read a successful source response with a hard cap on decoded bytes.
+async fn read_source_body(resp: reqwest::Response) -> Result<String, String> {
+    String::from_utf8(read_limited_body(resp, MAX_SOURCE_BODY_BYTES).await?)
+        .map_err(|_| "source response is not UTF-8".to_string())
 }
 
 /// 条件 GET（R3-5 礼貌轮询共享件；GitHubSource 自有实现不动，存量冻结）。
@@ -137,30 +156,31 @@ async fn conditional_get(
     last_modified: &parking_lot::Mutex<Option<String>>,
 ) -> Result<Option<String>, String> {
     let mut req = client.get(url);
+    ensure_safe_source_url(url).await?;
     if let Some(e) = etag.lock().clone() {
         req = req.header("If-None-Match", e);
     }
     if let Some(m) = last_modified.lock().clone() {
         req = req.header("If-Modified-Since", m);
     }
-    let resp = req
+    let response = req
         .send()
         .await
-        .map_err(|e| format!("GET {url} failed: {e}"))?;
-    if resp.status() == reqwest::StatusCode::NOT_MODIFIED {
+        .map_err(|error| format!("source request failed: {}", error.without_url()))?;
+    if response.status() == reqwest::StatusCode::NOT_MODIFIED {
         return Ok(None);
     }
-    let new_etag = resp
+    let new_etag = response
         .headers()
         .get("etag")
-        .and_then(|v| v.to_str().ok())
+        .and_then(|value| value.to_str().ok())
         .map(str::to_owned);
-    let new_modified = resp
+    let new_modified = response
         .headers()
         .get("last-modified")
-        .and_then(|v| v.to_str().ok())
+        .and_then(|value| value.to_str().ok())
         .map(str::to_owned);
-    let body = read_source_body(resp).await?;
+    let body = read_source_body(response).await?;
     *etag.lock() = new_etag;
     *last_modified.lock() = new_modified;
     Ok(Some(body))
@@ -224,6 +244,8 @@ fn is_idle_over(last_used: Instant, now: Instant, idle: Duration) -> bool {
     now.saturating_duration_since(last_used) >= idle
 }
 
+mod catalog;
+mod merge;
 mod registry;
 mod sources;
 mod verify;
@@ -243,6 +265,13 @@ mod worker;
 // 与 `router.rs` 拆分时用 `#[cfg_attr(not(test), allow(dead_code))]` 同理：
 // 属性只放宽"非测试构建"，测试构建下仍然必须真的被用上（否则照样报错）。
 #[cfg_attr(not(test), allow(unused_imports))]
+pub use catalog::{
+    builtin_candidate_catalog, select_enabled_candidates, ProtocolHint, SourceCatalog, SourceId,
+    SourceKind, SourceSpec, SOURCE_ID_MAX_LEN,
+};
+#[cfg_attr(not(test), allow(unused_imports))]
+pub use merge::{fair_intake, merge_candidates};
+#[cfg_attr(not(test), allow(unused_imports))]
 pub use registry::{Health, Registry, SourceGuard};
 #[cfg_attr(not(test), allow(unused_imports))]
 pub use sources::{ApiSource, GitHubSource, HtmlSource, UriSource, API_MAX_PAGES};
@@ -256,14 +285,52 @@ pub use worker::{
     DEFAULT_HTML_URL, DEFAULT_URI_URL,
 };
 
-/// VPN-IMMUNE：共享出站 Client（抓取＋基线）：显式禁用系统代理。
-/// reqwest 默认跟随 OS 系统代理（Windows 注册表 Clash `127.0.0.1:7890`），
-/// 操作员开 VPN 即污染基线/抓取；`no_proxy()` 后行为与操作员 VPN 状态无关。
-/// 显式代理客户端（桥/复检/探针）本就免疫（`proxy()` 置 auto_sys_proxy=false，
-/// reqwest 0.12.28 `async_impl/client.rs:1414-1418` 实锤）。
+/// Validate a source endpoint before opening a request.  Literal private and
+/// loopback addresses are rejected; hostnames are resolved and must expose a
+/// routable IPv4 address.  Redirects are separately disabled on the shared
+/// client, so a public feed cannot pivot the fetch into an internal target.
+pub(super) async fn ensure_safe_source_url(url: &str) -> Result<(), String> {
+    let parsed = reqwest::Url::parse(url).map_err(|_| "invalid source URL".to_string())?;
+    let host = parsed
+        .host_str()
+        .ok_or_else(|| "source URL has no host".to_string())?;
+    if parsed.scheme() != "https" && !(cfg!(test) && host == "127.0.0.1") {
+        return Err("source URL must use HTTPS".to_string());
+    }
+    let port = parsed.port_or_known_default().unwrap_or(443);
+    if cfg!(test) && host == "127.0.0.1" {
+        return Ok(());
+    }
+    if host.parse::<std::net::Ipv4Addr>().is_ok() {
+        return if is_routable_ip(host) {
+            Ok(())
+        } else {
+            Err("source URL targets a non-public address".to_string())
+        };
+    }
+    let resolved = tokio::net::lookup_host((host, port))
+        .await
+        .map_err(|_| "source host could not be resolved".to_string())?;
+    let mut saw_public_ipv4 = false;
+    for address in resolved {
+        match address.ip() {
+            std::net::IpAddr::V4(ip) if is_routable_ip(&ip.to_string()) => {
+                saw_public_ipv4 = true;
+            }
+            std::net::IpAddr::V4(_) | std::net::IpAddr::V6(_) => {}
+        }
+    }
+    if saw_public_ipv4 {
+        Ok(())
+    } else {
+        Err("source host has no routable IPv4 address".to_string())
+    }
+}
+
 pub fn shared_client() -> reqwest::Client {
     reqwest::Client::builder()
         .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
         .build()
         .expect("shared client builds")
 }

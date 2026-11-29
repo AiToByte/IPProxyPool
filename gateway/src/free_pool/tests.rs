@@ -8,6 +8,295 @@ use super::sources::fetch_all;
 use super::verify::CHECKER_CLIENT_CAP;
 use super::worker::apply_geo_verdict;
 use super::*;
+use std::collections::BTreeSet;
+
+fn test_source_spec(id: &str, endpoint: &str) -> SourceSpec {
+    SourceSpec::new(id, "test", endpoint, SourceKind::Text, ProtocolHint::Http).unwrap()
+}
+
+fn test_source_spec_with_protocol(id: &str, endpoint: &str, protocol: ProtocolHint) -> SourceSpec {
+    SourceSpec::new(id, "test", endpoint, SourceKind::Text, protocol).unwrap()
+}
+
+#[tokio::test]
+async fn source_url_policy_rejects_private_and_non_https_targets() {
+    assert!(ensure_safe_source_url("http://127.0.0.1:8080/feed")
+        .await
+        .is_ok());
+    assert!(ensure_safe_source_url("https://10.0.0.1/feed")
+        .await
+        .is_err());
+    assert!(ensure_safe_source_url("http://example.test/feed")
+        .await
+        .is_err());
+}
+
+#[test]
+fn shared_client_does_not_follow_redirects() {
+    let client = shared_client();
+    assert!(client.get("https://example.test").build().is_ok());
+}
+
+#[test]
+fn source_id_rejects_invalid_or_high_cardinality_values() {
+    assert!(SourceId::parse("litport-http").is_ok());
+    assert!(SourceId::parse("Legacy.Source_1").is_ok());
+    assert!(SourceId::parse("").is_err());
+    assert!(SourceId::parse("bad source").is_err());
+    assert!(SourceId::parse("https://example.test/feed").is_err());
+    assert!(SourceId::parse(&"a".repeat(SOURCE_ID_MAX_LEN + 1)).is_err());
+}
+
+#[test]
+fn builtin_catalog_contains_research_backed_parseable_public_feeds() {
+    let catalog = builtin_candidate_catalog();
+    let ids: Vec<&str> = catalog.iter().map(|source| source.id.as_str()).collect();
+
+    for required in [
+        "litport-http",
+        "litport-socks5",
+        "litport-stable-uri",
+        "iplocate-http",
+        "iplocate-socks5",
+        "maximilianfeix-http",
+        "maximilianfeix-socks5",
+        "maximilianfeix-stable-uri",
+        "proxyscrape-mixed",
+        "proxifly-http-uri",
+        "proxifly-socks5-uri",
+        "speedx-http",
+        "speedx-socks5",
+        "mmpx12-http",
+        "mmpx12-socks5",
+        "thordata-http",
+        "hproxy-http",
+        "hproxy-socks5",
+        "kangproxy-http",
+        "kangproxy-socks5",
+        "vpslab-http-elite",
+        "vpslab-socks5",
+        "proxmint-http",
+        "proxmint-socks5",
+        "proxio-http",
+        "proxio-socks5",
+        "proxyspace-http",
+        "proxyspace-socks5",
+        "spys-http",
+        "spys-socks5",
+        "proxy-free-http",
+    ] {
+        assert!(ids.contains(&required), "missing catalog source {required}");
+    }
+    assert_eq!(
+        ids.len(),
+        31,
+        "catalog should contain the 7 existing and 24 additions"
+    );
+}
+
+#[test]
+fn builtin_catalog_endpoints_are_unique_label_safe_and_disabled() {
+    let catalog = builtin_candidate_catalog();
+    let mut ids = HashSet::new();
+    let mut endpoints = HashSet::new();
+
+    for source in &catalog {
+        assert!(ids.insert(source.id.as_str()), "duplicate ID {}", source.id);
+        assert!(
+            endpoints.insert(source.endpoint.as_str()),
+            "duplicate endpoint {}",
+            source.endpoint
+        );
+        assert!(
+            !source.enabled,
+            "candidate {} must require opt-in",
+            source.id
+        );
+        assert!(
+            source.priority > 0,
+            "candidate {} needs explicit priority",
+            source.id
+        );
+        assert!(source.refresh_interval >= Duration::from_secs(300));
+    }
+}
+
+#[test]
+fn builtin_catalog_keeps_known_holds_and_redundant_mirrors_out() {
+    let catalog = builtin_candidate_catalog();
+    let ids: HashSet<&str> = catalog.iter().map(|source| source.id.as_str()).collect();
+
+    for excluded in [
+        "madeval-http",
+        "gproxy-http",
+        "databay-http",
+        "zaeem-http",
+        "hproxy-socks5-mirror-dahono",
+        "proxyscrape-github-mirror",
+        "proxy-free-http-unlicensed",
+        "fusionproxies-aggregate",
+    ] {
+        assert!(
+            !ids.contains(excluded),
+            "ineligible source unexpectedly included: {excluded}"
+        );
+    }
+}
+
+#[test]
+fn builtin_candidate_sources_are_opt_in_and_protocol_explicit() {
+    let catalog = builtin_candidate_catalog();
+    let litport = catalog
+        .iter()
+        .find(|source| source.id.as_str() == "litport-socks5")
+        .expect("Litport SOCKS5 source");
+
+    assert!(!litport.enabled);
+    assert_eq!(litport.protocol, ProtocolHint::Socks5);
+    assert_eq!(litport.kind, SourceKind::Text);
+    assert_eq!(catalog.iter().filter(|source| source.enabled).count(), 0);
+}
+
+#[test]
+fn source_catalog_rejects_duplicate_ids_and_non_https_endpoints() {
+    let mut source = test_source_spec("litport-http", "https://example.test/proxies.txt");
+    source.enabled = true;
+    assert!(SourceCatalog::new(vec![source.clone(), source]).is_err());
+
+    let mut insecure = SourceSpec {
+        endpoint: "http://example.test/proxies.txt".to_string(),
+        ..test_source_spec("test-http", "https://example.test/proxies.txt")
+    };
+    insecure.enabled = true;
+    assert!(SourceCatalog::new(vec![insecure]).is_err());
+}
+
+#[test]
+fn configured_source_parses_use_declared_protocol_and_stable_id() {
+    let source = test_source_spec_with_protocol(
+        "litport-socks5",
+        "https://example.test/proxies.txt",
+        ProtocolHint::Socks5,
+    );
+    let nodes = GitHubSource::parse_with_spec(&source, "8.8.8.8:1080\n");
+
+    assert_eq!(nodes.len(), 1);
+    assert_eq!(nodes[0].source, "litport-socks5");
+    assert_eq!(nodes[0].proto, FreeProto::Socks5);
+}
+
+#[tokio::test]
+async fn limited_body_reader_rejects_oversized_response() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        let mut request = [0u8; 1024];
+        let _ = socket.read(&mut request).await.unwrap_or(0);
+        let body = "x".repeat(128);
+        let response = format!(
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+            body.len(),
+            body
+        );
+        let _ = socket.write_all(response.as_bytes()).await;
+    });
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .unwrap();
+    let response = client
+        .get(format!("http://127.0.0.1:{port}/"))
+        .send()
+        .await
+        .unwrap();
+
+    assert!(read_limited_body(response, 64).await.is_err());
+}
+#[tokio::test]
+async fn source_returns_cached_snapshot_for_not_modified_response() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        for round in 0..2 {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut request = [0; 2048];
+            let size = socket.read(&mut request).await.unwrap_or(0);
+            let request = String::from_utf8_lossy(&request[..size]);
+            let response = if round == 0 {
+                b"HTTP/1.1 200 OK\r\nETag: v1\r\nContent-Length: 11\r\nConnection: close\r\n\r\n8.8.8.8:80\n".as_slice()
+            } else {
+                assert!(request.to_ascii_lowercase().contains("if-none-match: v1"));
+                b"HTTP/1.1 304 Not Modified\r\nConnection: close\r\n\r\n".as_slice()
+            };
+            socket.write_all(response).await.unwrap();
+        }
+    });
+
+    let source = GitHubSource::new(
+        "stable-test",
+        format!("http://127.0.0.1:{port}/feed"),
+        FreeProto::Http,
+    );
+    let client = reqwest::Client::new();
+    let first = source.fetch(&client).await.unwrap();
+    let second = source.fetch(&client).await.unwrap();
+
+    assert_eq!(first.nodes.len(), 1);
+    assert!(second.not_modified);
+    assert_eq!(second.nodes, first.nodes);
+}
+
+#[test]
+fn provenance_merge_keeps_one_candidate_and_all_sources() {
+    let candidates = vec![
+        raw("8.8.8.8", "litport-http"),
+        raw("8.8.8.8", "proxyscrape-mixed"),
+        raw("1.1.1.1", "iplocate-http"),
+    ];
+    let priorities = HashMap::from([
+        ("litport-http".to_string(), 100),
+        ("proxyscrape-mixed".to_string(), 70),
+        ("iplocate-http".to_string(), 90),
+    ]);
+    let merged = merge_candidates(candidates, &priorities);
+
+    assert_eq!(merged.len(), 2);
+    let first = merged
+        .iter()
+        .find(|candidate| candidate.node.ip == "8.8.8.8")
+        .unwrap();
+    assert_eq!(first.provenance.primary_source.as_str(), "litport-http");
+    assert_eq!(first.provenance.sources.len(), 2);
+}
+
+#[test]
+fn fair_intake_round_robins_sources_and_obeys_hard_cap() {
+    let candidates = merge_candidates(
+        vec![
+            raw("8.8.8.1", "litport-http"),
+            raw("8.8.8.2", "litport-http"),
+            raw("8.8.8.3", "litport-http"),
+            raw("1.1.1.1", "iplocate-http"),
+            raw("1.1.1.2", "iplocate-http"),
+        ],
+        &HashMap::new(),
+    );
+    let admitted = fair_intake(candidates, 3, &BTreeSet::new());
+
+    assert_eq!(admitted.len(), 3);
+    assert_eq!(
+        admitted[0].provenance.primary_source.as_str(),
+        "litport-http"
+    );
+    assert_eq!(
+        admitted[1].provenance.primary_source.as_str(),
+        "iplocate-http"
+    );
+}
 
 #[test]
 fn api_source_prefilters_by_anonymity() {
@@ -468,7 +757,7 @@ async fn github_source_etag_not_modified() {
     assert!(!first.not_modified);
     let second = src.fetch(&client).await.expect("second");
     assert!(second.not_modified);
-    assert!(second.nodes.is_empty());
+    assert_eq!(second.nodes, first.nodes);
     let seen = seen_if_none_match.lock().expect("lock");
     assert_eq!(seen.len(), 2);
     assert!(

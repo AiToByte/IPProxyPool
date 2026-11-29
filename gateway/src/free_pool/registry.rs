@@ -415,6 +415,7 @@ pub(super) fn baseline_bases(primary: &str, fallbacks: &[String]) -> Vec<String>
 
 /// Select candidates fairly across sources, prioritizing previously Elite nodes
 /// within each source without discarding the remaining candidates.
+#[allow(dead_code)]
 pub(super) fn cap_intake(
     raws: Vec<RawNode>,
     cap: usize,
