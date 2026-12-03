@@ -23,7 +23,7 @@ use utoipa::{OpenApi, ToSchema};
 
 use crate::metrics::{
     AnonymityStat, BreakerSnapshot, BreakerTriggerStat, FreePoolSnapshot, FreePoolSourceStat,
-    MetricsRegistry, ProtoStat, SuspendedStat, VerifyStat,
+    MetricsRegistry, ProtoStat, SourceRefresh, SuspendedStat, VerifyStat,
 };
 use crate::model::{EgressProto, ProxyNode};
 use crate::node_registry::{NodeRegistry, RegistryError, MAX_WEIGHT};
@@ -122,6 +122,7 @@ impl AutotuneConfig {
             ErrorResponse,
             FreePoolSnapshot,
             FreePoolSourceStat,
+            SourceRefresh,
             VerifyStat,
             ProtoStat,
             AnonymityStat,

@@ -943,6 +943,7 @@ async fn setup_gateway() -> Server {
         let free_router = router.clone();
         let free_metrics = metrics.clone();
         let free_stop = shutdown_tx.subscribe();
+        let free_stop_for_worker = free_stop.clone();
         tokio::spawn(async move {
             tokio::time::sleep(startup_jitter()).await;
             log::info!("[FreePool] staggered start (second supply line)");
@@ -956,8 +957,9 @@ async fn setup_gateway() -> Server {
                         free_config.clone(),
                     )
                     .with_geo(free_geo.clone());
+                    let worker_stop = free_stop_for_worker.clone();
                     // VPN-IMMUNE：共享 Client 禁系统代理（`free_pool::shared_client`）。
-                    async move { w.run(free_pool::shared_client()).await }
+                    async move { w.run(free_pool::shared_client(), worker_stop).await }
                 },
                 free_stop,
             )

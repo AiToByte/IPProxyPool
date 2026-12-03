@@ -4,11 +4,173 @@
 //! 故 `Registry`/`Health`/`Verifier` 等无需逐个 import。
 
 use super::registry::{baseline_bases, cap_intake, intake_cap_limit};
+use super::schedule::{FeedRunner, SourceRuntime};
 use super::sources::fetch_all;
 use super::verify::CHECKER_CLIENT_CAP;
 use super::worker::apply_geo_verdict;
 use super::*;
+use crate::metrics::MetricsRegistry;
 use std::collections::BTreeSet;
+
+#[tokio::test(start_paused = true)]
+async fn configured_catalog_feed_fetches_on_its_interval_not_legacy_tick() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let requests = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let server_requests = Arc::clone(&requests);
+    let server = tokio::spawn(async move {
+        loop {
+            let Ok((mut socket, _)) = listener.accept().await else {
+                break;
+            };
+            server_requests.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            tokio::spawn(async move {
+                use tokio::io::{AsyncReadExt, AsyncWriteExt};
+                let mut request = [0; 1024];
+                let _ = socket.read(&mut request).await;
+                let body = "http://8.8.8.8:8080\n";
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = socket.write_all(response.as_bytes()).await;
+            });
+        }
+    });
+    let spec = test_source_spec(
+        "test-fast-feed",
+        &format!("https://example.test:{port}/feed"),
+    );
+    let runtime = SourceRuntime {
+        spec: SourceSpec {
+            publisher: "legacy".to_string(),
+            refresh_interval: Duration::from_secs(5),
+            ..spec
+        },
+        source: Arc::new(GitHubSource::new(
+            "test-fast-feed",
+            format!("http://127.0.0.1:{port}/feed"),
+            FreeProto::Http,
+        )),
+        snapshot: parking_lot::Mutex::default(),
+        max_snapshot_rows: 4,
+    };
+    let metrics = MetricsRegistry::new();
+    let slots = tokio::sync::Semaphore::new(1);
+    let config = test_free_pool_config();
+    let client = shared_client();
+    let mut runner = FeedRunner::new(&runtime, &client, &metrics, &slots, &config);
+    let (ready, _receiver) = tokio::sync::mpsc::unbounded_channel();
+    let next = runner.first_refresh(ready).await;
+    assert_eq!(requests.load(std::sync::atomic::Ordering::SeqCst), 1);
+    tokio::time::advance(Duration::from_secs(4)).await;
+    assert!(runner
+        .refresh_if_due(tokio::time::Instant::now(), next)
+        .await
+        .is_none());
+    assert_eq!(requests.load(std::sync::atomic::Ordering::SeqCst), 1);
+    tokio::time::advance(Duration::from_secs(1)).await;
+    assert!(runner
+        .refresh_if_due(tokio::time::Instant::now(), next)
+        .await
+        .is_some());
+    assert_eq!(requests.load(std::sync::atomic::Ordering::SeqCst), 2);
+    server.abort();
+}
+
+fn test_free_pool_config() -> FreePoolConfig {
+    FreePoolConfig {
+        api_urls: vec![],
+        api_pages: 1,
+        html_urls: vec![],
+        github_urls: vec![],
+        uri_urls: vec![],
+        candidate_sources: vec![],
+        fetch_interval: Duration::from_secs(600),
+        ttl: Duration::from_secs(1800),
+        verify_timeout: Duration::from_secs(1),
+        fetch_timeout: Duration::from_secs(1),
+        intake_factor: 2,
+        max_latency_ms: 3000,
+        max_concurrent: 2,
+        full_concurrent: 2,
+        max_nodes: 10,
+        full_check_base: "https://httpbin.org".to_string(),
+        full_check_bases: vec![],
+        require_elite: false,
+        max_zero_cycles: 3,
+        suspend_retry_every: 3,
+        geo_enforce: false,
+    }
+}
+
+#[test]
+fn refresh_schedule_respects_cadence_and_recovers() {
+    use super::schedule::RefreshSchedule;
+    let start = tokio::time::Instant::now();
+    let mut fast = RefreshSchedule::new(Duration::from_secs(300), true, 2, 4);
+    let mut slow = RefreshSchedule::new(Duration::from_secs(1800), false, 2, 4);
+
+    assert_eq!(
+        fast.record(start, true, Duration::ZERO),
+        start + Duration::from_secs(300)
+    );
+    assert_eq!(
+        slow.record(start, true, Duration::ZERO),
+        start + Duration::from_secs(1800)
+    );
+    assert_eq!(
+        fast.record(start, false, Duration::ZERO),
+        start + Duration::from_secs(600)
+    );
+    assert!(!fast.suspended());
+    assert_eq!(
+        fast.record(start, false, Duration::ZERO),
+        start + Duration::from_secs(1200)
+    );
+    assert!(fast.suspended());
+    assert_eq!(
+        fast.record(start, true, Duration::from_secs(10)),
+        start + Duration::from_secs(310)
+    );
+    assert!(!fast.suspended());
+    assert_eq!(
+        slow.record(start, false, Duration::from_secs(10)),
+        start + Duration::from_secs(1800)
+    );
+}
+
+#[test]
+fn refresh_snapshot_retains_last_good_without_extending_it_on_empty() {
+    use super::schedule::FeedSnapshot;
+    let start = tokio::time::Instant::now();
+    let ttl = Duration::from_secs(300);
+    let mut snapshot = FeedSnapshot::default();
+    assert!(!snapshot
+        .observe(FetchOutcome::not_modified(), start, 10)
+        .is_healthy());
+    assert!(snapshot
+        .observe(FetchOutcome::nodes(vec![raw("8.8.8.8", "feed")]), start, 10)
+        .is_healthy());
+    let next = start + Duration::from_secs(100);
+    assert!(snapshot
+        .observe(FetchOutcome::not_modified(), next, 10)
+        .is_healthy());
+    assert!(!snapshot
+        .observe(
+            FetchOutcome::nodes(vec![]),
+            next + Duration::from_secs(100),
+            10,
+        )
+        .is_healthy());
+    assert_eq!(
+        snapshot
+            .fresh_nodes(next + ttl - Duration::from_secs(1), ttl)
+            .len(),
+        1
+    );
+    assert!(snapshot.fresh_nodes(next + ttl, ttl).is_empty());
+}
 
 fn test_source_spec(id: &str, endpoint: &str) -> SourceSpec {
     SourceSpec::new(id, "test", endpoint, SourceKind::Text, ProtocolHint::Http).unwrap()
@@ -38,6 +200,25 @@ fn shared_client_does_not_follow_redirects() {
 }
 
 #[test]
+fn source_selection_is_opt_in_and_preserves_catalog_order() {
+    let enabled = select_enabled_candidates(&[
+        "proxyscrape-mixed".to_string(),
+        "iplocate-all-uri".to_string(),
+    ])
+    .unwrap();
+    assert_eq!(
+        enabled
+            .iter()
+            .map(|spec| spec.id.as_str())
+            .collect::<Vec<_>>(),
+        ["proxyscrape-mixed", "iplocate-all-uri"]
+    );
+    assert!(enabled.iter().all(|spec| spec.enabled));
+    assert!(select_enabled_candidates(&[]).unwrap().is_empty());
+    assert!(select_enabled_candidates(&["unknown-feed".to_string()]).is_err());
+}
+
+#[test]
 fn source_id_rejects_invalid_or_high_cardinality_values() {
     assert!(SourceId::parse("litport-http").is_ok());
     assert!(SourceId::parse("Legacy.Source_1").is_ok());
@@ -61,6 +242,7 @@ fn builtin_catalog_contains_research_backed_parseable_public_feeds() {
         "maximilianfeix-http",
         "maximilianfeix-socks5",
         "maximilianfeix-stable-uri",
+        "iplocate-all-uri",
         "proxyscrape-mixed",
         "proxifly-http-uri",
         "proxifly-socks5-uri",
@@ -89,8 +271,8 @@ fn builtin_catalog_contains_research_backed_parseable_public_feeds() {
     }
     assert_eq!(
         ids.len(),
-        31,
-        "catalog should contain the 7 existing and 24 additions"
+        32,
+        "catalog should include the evidence-backed mixed-protocol URI feed"
     );
 }
 
@@ -125,6 +307,11 @@ fn builtin_catalog_endpoints_are_unique_label_safe_and_disabled() {
 fn builtin_catalog_keeps_known_holds_and_redundant_mirrors_out() {
     let catalog = builtin_candidate_catalog();
     let ids: HashSet<&str> = catalog.iter().map(|source| source.id.as_str()).collect();
+
+    assert!(
+        ids.contains("iplocate-all-uri"),
+        "the saved endpoint evidence includes the mixed IPLocate URI source"
+    );
 
     for excluded in [
         "madeval-http",
@@ -1741,6 +1928,13 @@ async fn worker_merge_pushes_snapshot_to_router() {
     FreePoolWorker::merge_once(&router, &metrics, &reg, false);
     assert_eq!(router.snapshot_all().len(), 1);
     assert!(metrics.render().contains("free_pool_nodes_total 1"));
+    let node = &router.snapshot_all()[0];
+    router.scale_vendor_weights(&node.provider, &node.country, 0.0);
+    FreePoolWorker::merge_once(&router, &metrics, &reg, false);
+    let result = metrics.free_pool_snapshot();
+    assert_eq!(result.registry_entries, Some(1));
+    assert_eq!(result.nodes_total, 1);
+    assert_eq!(result.positive_weight_nodes, Some(0));
 }
 
 // ---------------------------------------------------------------------

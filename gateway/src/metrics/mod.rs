@@ -118,6 +118,8 @@ pub struct MetricsRegistry {
     logs_sampled: AtomicU64,
     /// FreePool 免费池在池节点数（worker 每次合并后设置，只写不参与 observe）。
     free_pool_nodes: AtomicU64,
+    free_publication: parking_lot::RwLock<Option<FreePublication>>,
+    free_source_refresh: DashMap<String, SourceRefresh>,
     /// OPT-R18 P2-3：池内**不同出口身份**个数（`free_pool_distinct_exit_ips` 渲染）。
     ///
     /// 与 `free_pool_nodes` 的差值就是"多节点共用一个出口"的程度：共用出口时
@@ -204,15 +206,39 @@ fn saturating_add(target: &AtomicU64, delta: u64) {
     }
 }
 
-/// GW-6：免费池供给快照（Admin API `/api/v1/freepool/*` 用）。
-/// 所有字段均从已有计数器只读聚合，不新增指标字段；前端按
-/// `pass/(pass+tcp_fail+full_fail+geo_fail)` 计算整体验证成功率，
-/// 按 `nodes_total==0` 判定当前干旱，按 `elite/yield` 看各源出货质量。
+#[derive(Clone, Copy)]
+struct FreePublication {
+    registry_entries: u64,
+    nodes_total: u64,
+    positive_weight_nodes: u64,
+    published_at: u64,
+}
+
+/// The latest completed refresh attempt; all timestamps are Unix seconds.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+pub struct SourceRefresh {
+    pub last_attempt_at: u64,
+    pub last_confirmed_at: Option<u64>,
+    pub last_updated_at: Option<u64>,
+    pub last_outcome: String,
+    pub snapshot_rows: u64,
+}
+
+/// FreePool publication and cumulative verification telemetry.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct FreePoolSnapshot {
-    /// 当前合并进池的免费节点总数（gauge；0 即干旱）。
+    /// 当前合并进路由池的免费节点总数（符合 Registry TTL/backoff/Elite 过滤）；兼容字段。
     pub nodes_total: u64,
-    /// 当前是否干旱（nodes_total==0 的即时镜像）。
+    /// `Registry::len()` before TTL/backoff/Elite publication filtering.
+    #[serde(default)]
+    pub registry_entries: Option<u64>,
+    /// Published free nodes whose effective router weight is nonzero.
+    #[serde(default)]
+    pub positive_weight_nodes: Option<u64>,
+    /// Unix seconds of the last completed router publication.
+    #[serde(default)]
+    pub published_at: Option<u64>,
+    /// 当前是否干旱（正权重发布节点数为 0；旧 metrics-only 状态回退到 nodes_total）。
     pub dry: bool,
     /// 全局质检结果汇总。
     pub verify: Vec<VerifyStat>,
@@ -244,6 +270,8 @@ pub struct FreePoolSourceStat {
     pub fetch_ms_sum: u64,
     /// 来源抓取次数。
     pub fetch_count: u64,
+    #[serde(default)]
+    pub refresh: Option<SourceRefresh>,
 }
 
 /// GW-6 断路器快照（Admin API `/api/v1/circuit` 用）。
@@ -340,6 +368,8 @@ impl MetricsRegistry {
             log_sample_seq: AtomicU64::new(0),
             logs_sampled: AtomicU64::new(0),
             free_pool_nodes: AtomicU64::new(0),
+            free_publication: parking_lot::RwLock::new(None),
+            free_source_refresh: DashMap::new(),
             free_pool_distinct_exits: AtomicU64::new(0),
             free_pool_median_age_ms: AtomicI64::new(-1),
             free_source_yield: DashMap::new(),

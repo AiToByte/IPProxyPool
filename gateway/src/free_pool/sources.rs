@@ -618,6 +618,7 @@ impl Source for GitHubSource {
 /// 暂停源跳过（其 guard 不计数，保持旧集）；超时/失败 hold 旧集（registry 不动）。
 /// OPT-R4 B3：超时由调用方按 `FREE_FETCH_TIMEOUT_SECS` 传入（默认 15s）。
 /// OPT-R4 B9：每源每轮耗时必记（含超时/失败轮，分母完整，供均值口径）。
+#[cfg(test)]
 pub async fn fetch_all(
     sources: &[Box<dyn Source>],
     guards: &mut [SourceGuard],

@@ -247,6 +247,7 @@ fn is_idle_over(last_used: Instant, now: Instant, idle: Duration) -> bool {
 mod catalog;
 mod merge;
 mod registry;
+mod schedule;
 mod sources;
 mod verify;
 mod worker;
@@ -271,8 +272,13 @@ pub use catalog::{
 };
 #[cfg_attr(not(test), allow(unused_imports))]
 pub use merge::{fair_intake, merge_candidates};
+#[cfg(test)]
+pub use registry::SourceGuard;
 #[cfg_attr(not(test), allow(unused_imports))]
-pub use registry::{Health, Registry, SourceGuard};
+pub use registry::{Health, Registry};
+#[cfg(test)]
+#[allow(unused_imports)]
+pub use sources::fetch_all;
 #[cfg_attr(not(test), allow(unused_imports))]
 pub use sources::{ApiSource, GitHubSource, HtmlSource, UriSource, API_MAX_PAGES};
 #[cfg_attr(not(test), allow(unused_imports))]

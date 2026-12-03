@@ -86,7 +86,7 @@ groups:
       # 免费线开启时抓取 worker 必然产生该计数；关闭时恒为 0。
       - alert: FreePoolDry30m
         expr: |
-          max_over_time(free_pool_nodes_total[30m]) == 0
+          max_over_time(free_pool_positive_weight_nodes[30m]) == 0
           and on() (increase(free_pool_source_fetch_ms_count[30m]) > 0)
         for: 5m
         labels:
@@ -107,21 +107,9 @@ groups:
           describe: "源站连续多轮零产出被 SourceGuard 熔断（15 分钟未恢复）；查源站是否下线/改版，或临时降低该源权重。"
 
       # ---- 免费供给 SLO（OPT-R18 P2-3）----
-      #
-      # 上面两条回答的是"池子空了吗 / 源站活着吗"。它们漏掉的，正是免费池
-      # 最常见的两种真实失效：
-      #
-      #   A. **池里有节点，但出口身份只有一两个。** 几十个节点共用同一个出口
-      #      IP 时，`free_pool_nodes_total` 看起来健康，而 WAF 侧看到的只有一个
-      #      身份——限流/封禁会瞬间打满全部流量。这就是 `distinct_exit_ips`
-      #      与 `nodes_total` 的差值，也是这条指标唯一能回答的问题。
-      #   B. **池里有节点，但都是刚进池的。** 中位年龄贴近 0 意味着节点正在
-      #      高频死亡+补位（"漏斗"而非"池"），有效吞吐远低于节点数暗示的量。
-      #
-      # 两条都用 `free_pool_source_fetch_ms_count` 作**启用态门槛**（与
-      # FreePoolDry30m 同一手法）：`FREE_ENABLED=0`（缺省）时免费线不跑，
-      # 这些 gauge 恒为初始值，没有门槛就会在缺省配置下永久 firing。
-
+      # Current drought is measured after free-factor weight filtering; old registry
+      # entries with weight=0 must not hide an unavailable free tier.
+      # Gauge 0 while FreePool is disabled remains excluded by the fetch-count gate.
       # 出口多样性枯竭：有节点，但不同出口身份 < 3。
       # 阈值取 3 而不是"节点数的一半"：3 是"能扛住单个出口被封"的最低要求，
       # 而比例阈值会随池子大小漂移，读不出绝对含义。

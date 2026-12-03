@@ -86,16 +86,28 @@ export interface SuspendedStat {
   suspended: number;
 }
 
+export interface FreePoolSourceRefresh {
+  last_attempt_at: number;
+  last_confirmed_at: number | null;
+  last_updated_at: number | null;
+  last_outcome: string;
+  snapshot_rows: number;
+}
+
 export interface FreePoolSourceStat {
   source: string;
   yield_total: number;
   elite_total: number;
   fetch_ms_sum: number;
   fetch_count: number;
+  refresh?: FreePoolSourceRefresh | null;
 }
 
 export interface FreePoolSnapshot {
   nodes_total: number;
+  registry_entries?: number | null;
+  positive_weight_nodes?: number | null;
+  published_at?: number | null;
   dry: boolean;
   verify: VerifyStat[];
   by_proto: ProtoStat[];

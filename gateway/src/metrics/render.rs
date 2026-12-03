@@ -419,6 +419,29 @@ impl MetricsRegistry {
             "free_pool_nodes_total {}\n",
             self.free_pool_nodes.load(Ordering::Relaxed)
         ));
+        out.push_str("# HELP free_pool_positive_weight_nodes Published FreePool nodes with nonzero weight; not a per-request guarantee.\n");
+        out.push_str("# TYPE free_pool_positive_weight_nodes gauge\n");
+        let publication = *self.free_publication.read();
+        out.push_str(&format!(
+            "free_pool_positive_weight_nodes {}\n",
+            publication.map_or(0, |p| p.positive_weight_nodes)
+        ));
+        out.push_str(
+            "# HELP free_pool_registry_entries Registry entries before publication filters.\n",
+        );
+        out.push_str("# TYPE free_pool_registry_entries gauge\n");
+        out.push_str(&format!(
+            "free_pool_registry_entries {}\n",
+            publication.map_or(0, |p| p.registry_entries)
+        ));
+        out.push_str(
+            "# HELP free_pool_published_unixtime_seconds Last router publication timestamp.\n",
+        );
+        out.push_str("# TYPE free_pool_published_unixtime_seconds gauge\n");
+        out.push_str(&format!(
+            "free_pool_published_unixtime_seconds {}\n",
+            publication.map_or(0, |p| p.published_at)
+        ));
         // FreePool per-source 抓取产出（label 源名内部生成，无引号；调用方保证集合）。
         out.push_str("# HELP free_pool_source_yield_total FreePool fetched nodes by source.\n");
         out.push_str("# TYPE free_pool_source_yield_total counter\n");
@@ -546,6 +569,42 @@ impl MetricsRegistry {
         protos.sort();
         for (p, n) in protos {
             out.push_str(&format!("free_pool_nodes_by_proto{{proto=\"{p}\"}} {n}\n"));
+        }
+        if !self.free_source_refresh.is_empty() {
+            out.push_str("# HELP free_pool_source_refresh_state Last source refresh outcome by bounded state label.\n");
+            out.push_str("# TYPE free_pool_source_refresh_state gauge\n");
+            let mut refreshes: Vec<_> = self
+                .free_source_refresh
+                .iter()
+                .map(|item| (item.key().clone(), item.value().clone()))
+                .collect();
+            refreshes.sort_by(|left, right| left.0.cmp(&right.0));
+            for (source, state) in refreshes {
+                for result in [
+                    "updated",
+                    "not_modified",
+                    "missing_snapshot",
+                    "empty",
+                    "error",
+                    "timeout",
+                ] {
+                    out.push_str(&format!("free_pool_source_refresh_state{{source=\"{source}\",result=\"{result}\"}} {}\n", u8::from(state.last_outcome == result)));
+                }
+                out.push_str(&format!(
+                    "free_pool_source_last_attempt_unixtime_seconds{{source=\"{source}\"}} {}\n",
+                    state.last_attempt_at
+                ));
+                if let Some(at) = state.last_confirmed_at {
+                    out.push_str(&format!("free_pool_source_last_confirmed_unixtime_seconds{{source=\"{source}\"}} {at}\n"));
+                }
+                if let Some(at) = state.last_updated_at {
+                    out.push_str(&format!("free_pool_source_last_updated_unixtime_seconds{{source=\"{source}\"}} {at}\n"));
+                }
+                out.push_str(&format!(
+                    "free_pool_source_snapshot_rows{{source=\"{source}\"}} {}\n",
+                    state.snapshot_rows
+                ));
+            }
         }
     }
 

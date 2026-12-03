@@ -398,11 +398,57 @@ fn log_sampling_shape() {
 
 #[test]
 fn free_pool_nodes_rendered() {
-    // 免费池水位：默认 0 常驻行；set 后渲染新值。
+    // Legacy gauge remains the published registry snapshot for existing consumers.
     let m = MetricsRegistry::new();
     assert!(m.render().contains("free_pool_nodes_total 0"));
     m.set_free_pool_nodes(37);
     assert!(m.render().contains("free_pool_nodes_total 37"));
+}
+
+#[test]
+fn source_refresh_tracks_attempt_confirmation_and_content_change() {
+    let metrics = MetricsRegistry::new();
+    metrics.record_source_refresh_at("feed", "updated", true, 9, 100);
+    metrics.record_source_refresh_at("feed", "not_modified", true, 9, 200);
+    metrics.record_source_refresh_at("feed", "timeout", false, 9, 300);
+    let source = &metrics.free_pool_snapshot().sources[0];
+    let state = source.refresh.as_ref().unwrap();
+    assert_eq!(state.last_attempt_at, 300);
+    assert_eq!(state.last_confirmed_at, Some(200));
+    assert_eq!(state.last_updated_at, Some(100));
+    assert_eq!(state.last_outcome, "timeout");
+    assert_eq!(state.snapshot_rows, 9);
+}
+
+#[test]
+fn free_pool_publication_distinguishes_registered_and_weight_eligible_nodes() {
+    let metrics = MetricsRegistry::new();
+    metrics.record_free_pool_publication(4, 3, 2);
+    let snapshot = metrics.free_pool_snapshot();
+    assert_eq!(snapshot.registry_entries, Some(4));
+    assert_eq!(snapshot.nodes_total, 3);
+    assert_eq!(snapshot.positive_weight_nodes, Some(2));
+    assert!(!snapshot.dry);
+    let dry_metrics = MetricsRegistry::new();
+    dry_metrics.record_free_pool_publication(1, 1, 0);
+    assert!(dry_metrics.free_pool_snapshot().dry);
+    let refreshed = MetricsRegistry::new();
+    refreshed.record_free_source_yield("feed", 9);
+    refreshed.record_source_refresh_at("feed", "updated", true, 9, 100);
+    refreshed.record_source_refresh_at("feed", "not_modified", true, 9, 200);
+    assert_eq!(refreshed.free_pool_snapshot().sources[0].yield_total, 9);
+    assert!(metrics
+        .render()
+        .contains("free_pool_positive_weight_nodes 2"));
+    assert!(metrics.render().contains("free_pool_registry_entries 4"));
+    assert!(metrics
+        .render()
+        .contains("free_pool_published_unixtime_seconds "));
+    refreshed.record_free_source_refresh("feed", "timeout", false, 9);
+    let rendered = refreshed.render();
+    assert!(
+        rendered.contains("free_pool_source_refresh_state{source=\"feed\",result=\"timeout\"} 1")
+    );
 }
 
 #[test]
@@ -868,6 +914,15 @@ gateway_logs_sampled_total 0
 # HELP free_pool_nodes_total Free-tier nodes currently merged into the pool.
 # TYPE free_pool_nodes_total gauge
 free_pool_nodes_total 4
+# HELP free_pool_positive_weight_nodes Published FreePool nodes with nonzero weight; not a per-request guarantee.
+# TYPE free_pool_positive_weight_nodes gauge
+free_pool_positive_weight_nodes 0
+# HELP free_pool_registry_entries Registry entries before publication filters.
+# TYPE free_pool_registry_entries gauge
+free_pool_registry_entries 0
+# HELP free_pool_published_unixtime_seconds Last router publication timestamp.
+# TYPE free_pool_published_unixtime_seconds gauge
+free_pool_published_unixtime_seconds 0
 # HELP free_pool_source_yield_total FreePool fetched nodes by source.
 # TYPE free_pool_source_yield_total counter
 free_pool_source_yield_total{source="api"} 5

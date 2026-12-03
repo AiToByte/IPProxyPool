@@ -9,6 +9,13 @@
 
 use super::*;
 
+fn unix_seconds() -> u64 {
+    std::time::UNIX_EPOCH
+        .elapsed()
+        .unwrap_or_default()
+        .as_secs()
+}
+
 impl MetricsRegistry {
     /// CONNECT listener admission 统计。
     pub fn connect_admission_acquired(&self, acquired: bool) {
@@ -54,8 +61,70 @@ impl MetricsRegistry {
     }
 
     /// 免费池在池节点数（FreePool worker 每次合并后设置，只写不参与 observe）。
+    #[cfg(test)]
     pub fn set_free_pool_nodes(&self, n: u64) {
         self.free_pool_nodes.store(n, Ordering::Relaxed);
+    }
+
+    pub(crate) fn record_free_pool_publication(
+        &self,
+        registry: u64,
+        published: u64,
+        positive: u64,
+    ) {
+        *self.free_publication.write() = Some(FreePublication {
+            registry_entries: registry,
+            nodes_total: published,
+            positive_weight_nodes: positive,
+            published_at: unix_seconds(),
+        });
+        self.free_pool_nodes.store(published, Ordering::Relaxed);
+    }
+
+    pub(crate) fn record_free_source_refresh(
+        &self,
+        source: &str,
+        outcome: &'static str,
+        confirmed: bool,
+        rows: u64,
+    ) {
+        let now = unix_seconds();
+        self.record_source_refresh_at(source, outcome, confirmed, rows, now);
+    }
+
+    pub(crate) fn record_free_source_yield(&self, source: &str, rows: u64) {
+        if rows > 0 {
+            self.note_free_source_yield(source, rows);
+        }
+    }
+
+    pub(super) fn record_source_refresh_at(
+        &self,
+        source: &str,
+        outcome: &'static str,
+        confirmed: bool,
+        rows: u64,
+        at: u64,
+    ) {
+        let mut entry = self
+            .free_source_refresh
+            .entry(source.to_owned())
+            .or_default();
+        *entry = SourceRefresh {
+            last_attempt_at: at,
+            last_confirmed_at: if confirmed {
+                Some(at)
+            } else {
+                entry.last_confirmed_at
+            },
+            last_updated_at: if outcome == "updated" {
+                Some(at)
+            } else {
+                entry.last_updated_at
+            },
+            last_outcome: outcome.to_owned(),
+            snapshot_rows: rows,
+        };
     }
 
     /// OPT-R18 P2-3：免费池**供给 SLO** 三元组（每次合并后由 `merge_once` 设置）。
@@ -117,6 +186,12 @@ impl MetricsRegistry {
             sources.insert(e.key().clone());
         }
 
+        sources.extend(
+            self.free_source_refresh
+                .iter()
+                .map(|item| item.key().clone()),
+        );
+
         let get_yield = |s: &str| {
             self.free_source_yield
                 .get(s)
@@ -150,6 +225,10 @@ impl MetricsRegistry {
                 elite_total: get_elite(&source),
                 fetch_ms_sum: get_fetch_sum(&source),
                 fetch_count: get_fetch_cnt(&source),
+                refresh: self
+                    .free_source_refresh
+                    .get(&source)
+                    .map(|value| value.clone()),
             })
             .collect();
 
@@ -186,9 +265,17 @@ impl MetricsRegistry {
             })
             .collect();
 
+        let publication = *self.free_publication.read();
+        let nodes_total = publication.map_or_else(
+            || self.free_pool_nodes.load(Ordering::Relaxed),
+            |p| p.nodes_total,
+        );
         FreePoolSnapshot {
-            nodes_total: self.free_pool_nodes.load(Ordering::Relaxed),
-            dry: self.free_pool_nodes.load(Ordering::Relaxed) == 0,
+            nodes_total,
+            registry_entries: publication.map(|p| p.registry_entries),
+            positive_weight_nodes: publication.map(|p| p.positive_weight_nodes),
+            published_at: publication.map(|p| p.published_at),
+            dry: publication.map_or(nodes_total == 0, |p| p.positive_weight_nodes == 0),
             verify,
             by_proto,
             sources,

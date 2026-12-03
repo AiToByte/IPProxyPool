@@ -7,7 +7,7 @@
 
 use super::merge::merge_candidates;
 use super::registry::{baseline_bases, intake_cap_limit};
-use super::sources::fetch_all;
+use super::schedule::{FeedRunner, SourceRuntime, MAX_FEED_FETCHES};
 use super::*;
 
 /// Worker 配置（main 从 env 组装；默认值见计划 §2 Env 总表）。
@@ -100,38 +100,6 @@ pub(super) fn apply_geo_verdict(
     }
 }
 
-/// Runtime wrapper for an opt-in catalog source.  The source object is kept
-/// across ticks, preserving conditional-request validators and its last-good
-/// parsed snapshot.
-struct SourceRuntime {
-    spec: SourceSpec,
-    source: Arc<dyn Source>,
-    snapshot: Arc<parking_lot::Mutex<Vec<RawNode>>>,
-}
-
-struct SharedSource {
-    source: Arc<dyn Source>,
-    snapshot: Arc<parking_lot::Mutex<Vec<RawNode>>>,
-}
-
-#[async_trait::async_trait]
-impl Source for SharedSource {
-    fn name(&self) -> &'static str {
-        self.source.name()
-    }
-
-    async fn fetch(&self, client: &reqwest::Client) -> Result<FetchOutcome, String> {
-        let outcome = self.source.fetch(client).await?;
-        if outcome.not_modified {
-            return Ok(FetchOutcome::not_modified_with_snapshot(
-                self.snapshot.lock().clone(),
-            ));
-        }
-        *self.snapshot.lock() = outcome.nodes.clone();
-        Ok(outcome)
-    }
-}
-
 fn intern_source_name(names: &mut HashSet<&'static str>, value: &str) -> &'static str {
     if let Some(existing) = names.get(value).copied() {
         return existing;
@@ -155,7 +123,6 @@ pub struct FreePoolWorker {
     metrics: Arc<crate::metrics::MetricsRegistry>,
     config: FreePoolConfig,
     registry: Registry,
-    guards: Vec<SourceGuard>,
     tick: u64,
     /// Catalog instances are built once so validators and parsed snapshots survive ticks.
     runtimes: Vec<SourceRuntime>,
@@ -180,6 +147,7 @@ fn build_source_runtimes(
             Arc::new(ApiSource::new(name, endpoint.clone()).with_pages(config.api_pages)),
             5000u16.saturating_sub(index.min(u16::MAX as usize) as u16),
             config.fetch_interval,
+            intake_cap_limit(config.max_nodes, config.intake_factor),
         );
     }
     for (index, endpoint) in config.html_urls.iter().enumerate() {
@@ -194,6 +162,7 @@ fn build_source_runtimes(
             Arc::new(HtmlSource::new(name, endpoint.clone(), FreeProto::Http)),
             4000u16.saturating_sub(index.min(u16::MAX as usize) as u16),
             config.fetch_interval,
+            intake_cap_limit(config.max_nodes, config.intake_factor),
         );
     }
     for (index, endpoint) in config.github_urls.iter().enumerate() {
@@ -220,6 +189,7 @@ fn build_source_runtimes(
             )),
             3000u16.saturating_sub(index.min(u16::MAX as usize) as u16),
             config.fetch_interval,
+            intake_cap_limit(config.max_nodes, config.intake_factor),
         );
     }
     for (index, endpoint) in config.uri_urls.iter().enumerate() {
@@ -234,6 +204,7 @@ fn build_source_runtimes(
             Arc::new(UriSource::new(name, endpoint.clone())),
             2000u16.saturating_sub(index.min(u16::MAX as usize) as u16),
             config.fetch_interval,
+            intake_cap_limit(config.max_nodes, config.intake_factor),
         );
     }
     for spec in config.candidate_sources.iter().filter(|spec| spec.enabled) {
@@ -253,7 +224,8 @@ fn build_source_runtimes(
         runtimes.push(SourceRuntime {
             spec: spec.clone(),
             source,
-            snapshot: Arc::new(parking_lot::Mutex::new(Vec::new())),
+            snapshot: parking_lot::Mutex::default(),
+            max_snapshot_rows: config.max_nodes.max(1),
         });
     }
     runtimes
@@ -269,6 +241,7 @@ fn push_runtime(
     source: Arc<dyn Source>,
     priority: u16,
     refresh_interval: Duration,
+    max_snapshot_rows: usize,
 ) {
     let Ok(source_id) = SourceId::parse(&id) else {
         return;
@@ -286,7 +259,8 @@ fn push_runtime(
     runtimes.push(SourceRuntime {
         spec,
         source,
-        snapshot: Arc::new(parking_lot::Mutex::new(Vec::new())),
+        snapshot: parking_lot::Mutex::default(),
+        max_snapshot_rows,
     });
 }
 
@@ -300,16 +274,11 @@ impl FreePoolWorker {
         let max_nodes = config.max_nodes;
         let mut leaked_names = HashSet::new();
         let runtimes = build_source_runtimes(&config, &mut leaked_names);
-        let n_sources = runtimes.len().max(1);
-        let guards = (0..n_sources)
-            .map(|_| SourceGuard::new(config.max_zero_cycles, config.suspend_retry_every))
-            .collect();
         Self {
             router,
             metrics,
             config,
             registry: Registry::with_capacity(ttl, max_nodes),
-            guards,
             tick: 0,
             runtimes,
             geo: None,
@@ -359,53 +328,14 @@ impl FreePoolWorker {
         }
     }
 
-    /// Source names are interned during `new`; this legacy helper remains for
-    /// callers that construct names while extending the worker.
-    #[allow(dead_code)]
-    fn intern_name(&mut self, s: String) -> &'static str {
-        Box::leak(s.into_boxed_str())
-    }
-
-    /// Assemble every source once during worker construction.  The returned
-    /// wrappers share source state, so validators and last-good snapshots survive ticks.
-    fn build_sources(&mut self) -> Vec<Box<dyn Source>> {
-        if self.guards.len() != self.runtimes.len() {
-            self.guards = (0..self.runtimes.len().max(1))
-                .map(|_| {
-                    SourceGuard::new(self.config.max_zero_cycles, self.config.suspend_retry_every)
-                })
-                .collect();
+    fn select_candidates(&self, runtimes: &[SourceRuntime]) -> Vec<RawNode> {
+        let now = tokio::time::Instant::now();
+        let mut raws = Vec::new();
+        for runtime in runtimes {
+            let snapshot = runtime.fresh_nodes(now);
+            raws.extend(snapshot.iter().cloned());
         }
-        self.runtimes
-            .iter()
-            .map(|runtime| {
-                Box::new(SharedSource {
-                    source: runtime.source.clone(),
-                    snapshot: runtime.snapshot.clone(),
-                }) as Box<dyn Source>
-            })
-            .collect()
-    }
-
-    /// 单轮：并发抓取 → TCP 初筛（信号量封顶）→ FullCheck 复检（信号量 20，
-    /// 基址探活失败则降级 TCP-only，anon=Unknown）→ upsert/失败记 backoff →
-    /// 过期自然掉出 → merge（require_elite 门）→ 水位计＋扩展指标。
-    pub async fn run_once(&mut self, client: &reqwest::Client) {
-        self.tick += 1;
-        let tick = self.tick;
-        // 1-2. 组装＋并发抓取（失败 hold 旧集）＋ suspend 指标同步。
-        let sources = self.build_sources();
-        let raws = fetch_all(
-            &sources,
-            &mut self.guards,
-            client,
-            tick,
-            self.config.fetch_timeout,
-            Some(self.metrics.as_ref()),
-        )
-        .await;
-        let priorities: HashMap<String, u16> = self
-            .runtimes
+        let priorities: HashMap<String, u16> = runtimes
             .iter()
             .map(|runtime| (runtime.spec.id.to_string(), runtime.spec.priority))
             .collect();
@@ -449,20 +379,29 @@ impl FreePoolWorker {
                 log::debug!("[FreePool] pre-TCP skipped {skipped} recently-failed addrs");
             }
         }
-        for (i, s) in sources.iter().enumerate() {
-            self.metrics
-                .set_free_source_suspended(s.name(), self.guards[i].suspended());
+        raws
+    }
+
+    async fn run_once(&mut self, client: &reqwest::Client, runtimes: &[SourceRuntime]) {
+        self.tick = self.tick.saturating_add(1);
+        let raws = self.select_candidates(runtimes);
+        if !raws.is_empty() {
+            self.verify_candidates(client, raws).await;
         }
-        // yield 按源聚合（>0 才记行；零产出源由 suspend gauge 覆盖）。
-        {
-            let mut per_source: HashMap<&str, u64> = HashMap::new();
-            for r in &raws {
-                *per_source.entry(r.source.as_str()).or_insert(0) += 1;
-            }
-            for (s, n) in per_source {
-                self.metrics.note_free_source_yield(s, n);
-            }
-        }
+        Self::merge_once(
+            &self.router,
+            &self.metrics,
+            &self.registry,
+            self.config.require_elite,
+        );
+        log::info!(
+            "[FreePool] tick={} registry_entries={}",
+            self.tick,
+            self.registry.len()
+        );
+    }
+
+    async fn verify_candidates(&mut self, client: &reqwest::Client, raws: Vec<RawNode>) {
         // 3. 直连基线：轮询基址表取首个成功 origin（5s 单基址超时；全失败→None＝降级 TCP-only）。
         // OPT-R4 B7：主基址＋full_check_bases fallback（首基址抖动不再整轮降级）。
         // 基线获取失败不计节点失败（源站侧问题，非节点问题）。
@@ -610,18 +549,6 @@ impl FreePoolWorker {
         if evicted_total > 0 {
             self.metrics.note_free_evicted(evicted_total);
         }
-        // 5. 合并（过期/backoff 条目自然掉出快照）＋ tick 日志。
-        Self::merge_once(
-            &self.router,
-            &self.metrics,
-            &self.registry,
-            self.config.require_elite,
-        );
-        log::info!(
-            "[FreePool] tick={tick} pool={} interval={:?}",
-            self.registry.len(),
-            self.config.fetch_interval
-        );
     }
 
     /// 纯合并步（可单测）：快照 → 路由 → 水位计（含按协议水位）。
@@ -645,7 +572,8 @@ impl FreePoolWorker {
                 };
             }
         }
-        metrics.set_free_pool_nodes(snap.len() as u64);
+        let published = snap.len() as u64;
+        let positive = snap.iter().filter(|node| node.weight > 0).count() as u64;
         // OPT-R18 P2-3：供给 SLO —— 出口多样性 + 年龄中位数。
         //
         // 为什么在这里算而不是在 metrics 里算：出口身份来自 `ProxyNode`
@@ -676,13 +604,70 @@ impl FreePoolWorker {
         metrics.set_free_pool_nodes_proto("socks5", s5);
         metrics.set_free_pool_nodes_proto("socks4", s4);
         router.replace_vendor_nodes("free-", snap);
+        metrics.record_free_pool_publication(registry.len() as u64, published, positive);
     }
 
-    /// 常驻循环（supervisor 托管；单轮 panic 由 supervisor 捕获重启）。
-    pub async fn run(mut self, client: reqwest::Client) {
-        loop {
-            self.run_once(&client).await;
-            tokio::time::sleep(self.config.fetch_interval).await;
-        }
+    /// Keep fetchers and verification in one supervised future; no detached tasks.
+    pub async fn run(
+        mut self,
+        client: reqwest::Client,
+        mut stop: tokio::sync::watch::Receiver<bool>,
+    ) {
+        let runtimes = std::mem::take(&mut self.runtimes);
+        let config = self.config.clone();
+        let metrics = self.metrics.clone();
+        let fetch_slots = tokio::sync::Semaphore::new(MAX_FEED_FETCHES);
+        let (ready_tx, mut ready_rx) = tokio::sync::mpsc::unbounded_channel();
+        let refreshes = futures::future::join_all(runtimes.iter().map(|runtime| {
+            let mut runner = FeedRunner::new(runtime, &client, &metrics, &fetch_slots, &config);
+            let ready = ready_tx.clone();
+            let mut source_stop = stop.clone();
+            async move {
+                let mut deadline = runner.first_refresh(ready).await;
+                loop {
+                    if *source_stop.borrow() {
+                        break;
+                    }
+                    tokio::select! {
+                        biased;
+                        _ = source_stop.changed() => break,
+                        _ = tokio::time::sleep_until(deadline) => {
+                            deadline = runner.refresh().await;
+                        }
+                    }
+                }
+            }
+        }));
+        drop(ready_tx);
+        let verification = async {
+            if *stop.borrow() {
+                return;
+            }
+            tokio::select! {
+                biased;
+                _ = stop.changed() => return,
+                _ = ready_rx.recv() => {},
+                _ = tokio::time::sleep(config.fetch_timeout) => {},
+            }
+            loop {
+                if *stop.borrow() {
+                    break;
+                }
+                tokio::select! {
+                    biased;
+                    _ = stop.changed() => break,
+                    _ = self.run_once(&client, &runtimes) => {},
+                }
+                if *stop.borrow() {
+                    break;
+                }
+                tokio::select! {
+                    biased;
+                    _ = stop.changed() => break,
+                    _ = tokio::time::sleep(config.fetch_interval) => {},
+                }
+            }
+        };
+        tokio::join!(refreshes, verification);
     }
 }

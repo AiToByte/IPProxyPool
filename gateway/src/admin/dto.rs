@@ -80,7 +80,7 @@ pub struct AutotuneStatus {
     pub enabled: bool,
     /// 付费权重上调因子（百分比，100=满权）。
     pub boost_percent: u32,
-    /// 免费池当前是否干旱（nodes_total==0）。
+    /// 免费池当前无正权重发布节点。
     pub dry: bool,
 }
 

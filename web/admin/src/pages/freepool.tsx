@@ -104,15 +104,20 @@ export function FreePool({ client }: { client: AdminApiClient }) {
   const verifyTotal =
     s.verify.reduce((a, x) => a + x.count, 0);
   const successRate = percent(verifyPass, verifyTotal);
+  const nodeCount = s.positive_weight_nodes ?? s.nodes_total;
+  const poolSummary = s.registry_entries == null
+    ? `发布池 ${s.nodes_total.toLocaleString()} 个`
+    : `注册 ${s.registry_entries.toLocaleString()} / 发布 ${s.nodes_total.toLocaleString()}`;
+  const nowSeconds = Math.floor(Date.now() / 1000);
 
   return (
     <div className="space-y-6">
       {/* 顶部概览 */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
-          title="活跃免费节点"
-          value={s.nodes_total}
-          sub={s.dry ? "干旱中（无可用节点）" : "正常供给"}
+          title="正权重发布节点"
+          value={nodeCount}
+          sub={`${s.dry ? "无正权重节点" : "存在可选节点"} · ${poolSummary}`}
           icon={Network}
           color={s.dry ? "destructive" : "success"}
         />
@@ -223,6 +228,8 @@ export function FreePool({ client }: { client: AdminApiClient }) {
                   <th className="p-3 font-medium text-right">Elite</th>
                   <th className="p-3 font-medium text-right">Elite 占比</th>
                   <th className="p-3 font-medium text-right">抓取次数</th>
+                  <th className="p-3 font-medium text-right">最新抓取</th>
+                  <th className="p-3 font-medium text-right">快照行数</th>
                   <th className="p-3 font-medium text-right">平均抓取耗时</th>
                 </tr>
               </thead>
@@ -235,12 +242,18 @@ export function FreePool({ client }: { client: AdminApiClient }) {
                       <td className="p-3 text-right">{x.elite_total.toLocaleString()}</td>
                       <td className="p-3 text-right">{percent(x.elite_total, x.yield_total)}</td>
                       <td className="p-3 text-right">{x.fetch_count.toLocaleString()}</td>
+                      <td className="p-3 text-right" title={x.refresh?.last_outcome ?? "未尝试"}>
+                        {x.refresh?.last_confirmed_at
+                          ? `${Math.max(0, nowSeconds - x.refresh.last_confirmed_at)} 秒前 · ${x.refresh.last_outcome}`
+                          : x.refresh?.last_outcome ?? "未尝试"}
+                      </td>
+                      <td className="p-3 text-right">{x.refresh?.snapshot_rows.toLocaleString() ?? "—"}</td>
                       <td className="p-3 text-right">{avgMs(x.fetch_ms_sum, x.fetch_count)}</td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={6} className="p-4 text-center text-muted-foreground">
+                    <td colSpan={8} className="p-4 text-center text-muted-foreground">
                       暂无源产出数据
                     </td>
                   </tr>

@@ -192,8 +192,9 @@ $env:REDIS_URL = "redis://127.0.0.1:6379/"
 | Stream 堆积 | `XLEN stream:proxy:telemetry` | 持续增长=CB 消费组 lag，查 `XINFO GROUPS`；R2-5 起 XADD 带 MAXLEN ~10 万（消费组全挂时老数据先丢，XLEN 封顶）；sink 启动清幽灵消费者，毒丸/重复即时 ack 不进仓 |
 | 后台并发 | 网关日志 `[Prober]/[Prewarmer]/[Sweep]/[Arbitrage]` | R2-7 起三 60s ticker 启动错峰（`staggered start` 行对齐验证）；prober 20 并发 + Client 闲置 10min 淘汰；prewarmer 建链/握手探测 100 并发封顶（http 建链＋socks greeting，P2-6 起），`tickets`==探测节点数（票据环已删） |
 | 配置覆盖 | 启动环境变量 | R2-8 起 `REDIS_URL/CLICKHOUSE_URL(_USER/_PASSWORD/_DB)/GATEWAY_ADDR/METRICS_ADDR/*_INTERVAL_SECS` 全 env 化（缺省沿用 code 常量，compose 有示例）；步骤 52 增 `ADMIN_ADDR/ADMIN_API_KEY/NODES_FILE`（详见 §2.1）；后台 CB/sink/arbitrage/free_pool 由 supervisor 托管（panic/退出即 backoff 重启，`supervisor_restarts_total{worker}` 计数）；数据面日志 5xx 全量、其余 1/1000（`gateway_logs_sampled_total` 可观测）；`/metrics` 读超时 5s + 并发 64 封顶 |
-| 免费线水位 | `free_pool_nodes_total` / 日志`[FreePool] tick` | 默认关闭（`FREE_ENABLED=1` 开）；新增候选目录当前包含 31 个经筛选的公开 HTTP/SOCKS/TXT/URI feed，均通过 `FREE_SOURCE_IDS` 按稳定 ID 显式启用，空值不会启用候选；目录数量不代表 31 家独立上游，也不代表节点已验证；水位突降=源站熔断（`free_pool_source_suspended{source}=1`）或质检门限过严（`free_pool_verify_total` 看 fail 分布）；country 缺省 ZZ，只服务无归属要求的流量；`FREE_REQUIRE_ELITE=1` 时仅 Elite 进池 |
-| 免费线健康 | `free_pool_source_yield_total` / `free_pool_anonymity_total` | yield 骤降=源站挂；transparent 占比突增=源站质量恶化，考虑开 REQUIRE_ELITE；来源使用稳定 ID，304 会重用上次成功快照；单节点转发延迟看 registry 日志（debug） |
+| 免费线水位 | `free_pool_nodes_total` / `free_pool_registry_entries` / `free_pool_positive_weight_nodes` | 默认关闭（`FREE_ENABLED=1` 开）；31 个显式 opt-in catalog feeds 经 HTTPS text/URI adapters，新增候选通过 `FREE_SOURCE_IDS` 选择且默认关闭；`free_pool_nodes_total` 保持兼容，表示通过 Registry 过滤并发布数；registry 原始条目和正权重发布节点由独立 gauge 显示；正权重不是按协议/国家/目标或动态健康筛选后的请求级保证 |
+| 免费线来源新鲜度 | `free_pool_source_refresh_state{source,result}` / Admin `/freepool/sources` | `result` 为有限状态；`last_confirmed_at` 包括 304，`last_updated_at` 仅表示内容变化；错误保留有界 last-good 快照，过期后不再参与验证；调度按来源刷新，节点复检仍按 `FREE_FETCH_INTERVAL_SECS` 全局周期 |
+| 免费线健康 | `free_pool_source_yield_total` / `free_pool_anonymity_total` | yield 只在来源返回新快照时累计，不因缓存快照重复计数；transparent 占比突增=来源质量恶化；来源使用稳定 ID，304 保留上次成功快照 |
 | SOCKS 桥 | `free_pool_nodes_by_proto{proto}` / 日志`[SocksBridge]` | P2 起仅显式 `X-Proxy-Proto: socks5/socks4` 请求走桥；默认流量永不命中 socks（router 默认隔离＋peer 守卫＋粘滞 proto 复核三保险）；body 超 `SOCKS_MAX_BODY_BYTES`（默认 10MB）按失败计＋warn＋换节点重试 |
 
 

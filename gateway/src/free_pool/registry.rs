@@ -348,6 +348,7 @@ fn eviction_rank<'a>(addr: &'a str, e: &Entry) -> (u64, &'a str) {
 }
 
 /// 源站零产出熔断（连续 MAX_ZERO_CYCLES 轮零产出→暂停；304 不计；每 N tick 试探）。
+#[cfg(test)]
 pub struct SourceGuard {
     max_zero: u32,
     retry_every: u64,
@@ -355,6 +356,7 @@ pub struct SourceGuard {
     suspended_at_tick: Option<u64>,
 }
 
+#[cfg(test)]
 impl SourceGuard {
     pub fn new(max_zero: u32, retry_every: u64) -> Self {
         Self {
@@ -391,6 +393,8 @@ impl SourceGuard {
         }
     }
 
+    #[cfg(test)]
+    #[allow(dead_code)]
     pub fn suspended(&self) -> bool {
         self.suspended_at_tick.is_some()
     }

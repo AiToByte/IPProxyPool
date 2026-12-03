@@ -229,7 +229,7 @@ OpenAPI 3.1 文档由 `utoipa` 自动生成，可在 `GET /api/v1/openapi.json` 
 
 ### GET `/api/v1/freepool/summary` — 免费池供给快照
 
-水位（`nodes_total`，`0` 即干旱）、协议分布、质检结果汇总、各源产出、匿名度分级、源站熔断、进检截断 / 基线不可达 / 容量淘汰累计。
+水位包括 `nodes_total`（符合 Registry TTL/backoff/Elite 过滤并发布的免费节点数）、`registry_entries`（Registry 原始条目数）、`positive_weight_nodes`（发布快照中权重非零的节点数）和 `published_at`。正权重数仍不保证特定协议、国家、目标或主动健康过滤后的请求成功。`dry` 表示当前正权重发布节点数为零。其余字段包括协议分布、质检累计、来源抓取状态与产出、匿名度、来源熔断、intake 截断、基线失败及容量淘汰。
 
 **响应**：`FreePoolSnapshot`
 
@@ -248,7 +248,7 @@ OpenAPI 3.1 文档由 `utoipa` 自动生成，可在 `GET /api/v1/openapi.json` 
 { "enabled": false, "boost_percent": 100, "dry": false }
 ```
 
-`dry = true` 表示当前免费池无可用节点（`nodes_total == 0`）。
+`dry = true` 表示没有正权重的已发布免费节点，不代表注册表原始条目数为零。
 
 ---
 
@@ -326,8 +326,11 @@ OpenAPI 3.1 文档由 `utoipa` 自动生成，可在 `GET /api/v1/openapi.json` 
 
 | 字段 | 类型 | 说明 |
 |------|------|------|
-| `nodes_total` | integer | 当前合并进池的免费节点总数（0 即干旱）|
-| `dry` | boolean | 是否干旱（`nodes_total == 0` 即时镜像）|
+| `nodes_total` | integer | 当前通过 Registry 过滤并发布的免费节点数（保留字段）|
+| `registry_entries` | integer \| null | Registry 条目数；首次发布前为 `null` |
+| `positive_weight_nodes` | integer \| null | 发布快照中权重非零数；不是逐请求可用保证 |
+| `published_at` | integer \| null | 最近路由快照发布时间，Unix 秒 |
+| `dry` | boolean | 没有正权重发布节点时为 `true` |
 | `verify` | `VerifyStat[]` | 质检结果汇总：`pass` / `tcp_fail` / `full_fail` / `geo_fail` |
 | `by_proto` | `ProtoStat[]` | 按出站协议分布：`http` / `socks5` / `socks4` |
 | `sources` | `FreePoolSourceStat[]` | 各源产出与抓取明细 |
@@ -346,6 +349,7 @@ OpenAPI 3.1 文档由 `utoipa` 自动生成，可在 `GET /api/v1/openapi.json` 
 | `elite_total` | integer | Elite 节点数（`elite/yield` 近似该源出货质量）|
 | `fetch_ms_sum` | integer | 抓取耗时和（ms，用于前端算均值）|
 | `fetch_count` | integer | 抓取次数 |
+| `refresh` | object \| null | 最近 attempt/confirmed/updated Unix 时间、有限 outcome 与保留行数；304 算成功检查但不算内容变化 |
 
 ### AutotuneStatus / AutotuneRequest
 

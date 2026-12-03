@@ -218,6 +218,15 @@ pub fn builtin_candidate_catalog() -> Vec<SourceSpec> {
             3600,
         ),
         (
+            "iplocate-all-uri",
+            "iplocate",
+            "https://raw.githubusercontent.com/iplocate/free-proxy-list/main/all-proxies.txt",
+            SourceKind::Uri,
+            ProtocolHint::Mixed,
+            90,
+            1800,
+        ),
+        (
             "proxifly-http-uri",
             "proxifly",
             "https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/http/data.txt",
