@@ -92,7 +92,7 @@ impl RouterEngine {
         self.quarantine_map.len()
     }
     pub fn snapshot_all(&self) -> Vec<Arc<ProxyNode>> {
-        self.pools.load().as_ref().clone()
+        self.snapshot.load().nodes().to_vec()
     }
     pub fn quarantine_len(&self) -> usize {
         self.quarantine_map.iter().map(|kv| kv.value().len()).sum()

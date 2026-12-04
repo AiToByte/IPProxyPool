@@ -67,22 +67,19 @@ impl RouterEngine {
             .map_or(0, |st| st.value().consecutive_failures)
     }
 
-    /// 节点是否「可用」：在当前池中且 `weight>0`。
-    pub(crate) fn is_eligible(&self, addr: &str) -> bool {
-        let guard = self.pools.load();
-        guard.iter().any(|n| n.addr == addr && n.weight > 0)
-    }
-
     /// 同一时刻、同一池快照下的精确计数：`(可用节点数, 其中被摘除的节点数)`。
     ///
     /// 安全阀用它判断「再摘一个是否就没人可用了」。**必须**用同一次池快照与
     /// 同一时刻算出这两个数——分两次读会跨越池替换窗口，得到彼此不自洽的组合，
     /// 正是旧版增量计数器低估的根源。
-    pub(crate) fn count_eligible_and_unhealthy(&self, now: Instant) -> (usize, usize) {
-        let guard = self.pools.load();
+    pub(super) fn count_eligible_and_unhealthy(
+        &self,
+        snapshot: &buckets::RoutingSnapshot,
+        now: Instant,
+    ) -> (usize, usize) {
         let mut eligible = 0usize;
         let mut unhealthy = 0usize;
-        for n in guard.iter() {
+        for n in snapshot.nodes() {
             if n.weight == 0 {
                 continue;
             }
@@ -116,10 +113,10 @@ impl RouterEngine {
         // 抽样步长：25% ⇒ 每 4 个免费节点取 1 个。`max(1)` 防除零。
         let step = (100 / percent).max(1) as usize;
         let cursor = self.probe_cursor.fetch_add(1, Ordering::Relaxed) % step;
-        let guard = self.pools.load();
+        let guard = self.snapshot.load();
         let mut out = Vec::new();
         let mut free_seen = 0usize;
-        for n in guard.iter() {
+        for n in guard.nodes().iter() {
             if n.weight == 0 {
                 continue;
             }
@@ -159,8 +156,8 @@ impl RouterEngine {
     /// 池替换（`reload_nodes` / `remove_node` / `replace_vendor_nodes`）后调用，
     /// 否则被删节点的健康记录会一直占着表。
     pub(crate) fn prune_active_health_orphans(&self) {
-        let guard = self.pools.load();
-        let live: HashSet<&str> = guard.iter().map(|n| n.addr.as_str()).collect();
+        let guard = self.snapshot.load();
+        let live: HashSet<&str> = guard.nodes().iter().map(|n| n.addr.as_str()).collect();
         self.active_health
             .retain(|addr, _| live.contains(addr.as_str()));
     }
@@ -185,7 +182,12 @@ impl RouterEngine {
         let _guard = self.probe_mark_lock.lock();
 
         // 探测期间节点已被删除或权重归零 ⇒ 不落任何健康状态。
-        if !self.is_eligible(addr) {
+        let snapshot = self.snapshot.load();
+        if !snapshot
+            .nodes()
+            .iter()
+            .any(|n| n.addr == addr && n.weight > 0)
+        {
             return ProbeFailureOutcome::NodeGone;
         }
 
@@ -211,7 +213,7 @@ impl RouterEngine {
 
         // 安全阀：再摘一个就没有 `weight>0` 的节点可用了 ⇒ 抑制摘除。
         // 计数必须取**同一次池快照 + 同一时刻**（见 `count_eligible_and_unhealthy`）。
-        let (eligible, unhealthy) = self.count_eligible_and_unhealthy(now);
+        let (eligible, unhealthy) = self.count_eligible_and_unhealthy(&snapshot, now);
         if eligible.saturating_sub(unhealthy) <= 1 {
             return ProbeFailureOutcome::SuppressedLastNode;
         }

@@ -27,7 +27,7 @@
 | `test_allocs.rs` | 0 | 仅测试构建使用的进程级分配计数器 | `Counting/ALLOCS` |
 | `gateway/mod.rs` | 45 | 数据面：鉴权/选路/转发/重试/计量/遥测/桥短路；Pingora 回调完成时显式结算，取消时由 context RAII guard 结算 | `SmartProxyGateway/should_reject_missing_api_key/resolve_bandit_context/status_for_auth_error` |
 | `connect.rs` | 28 | 可选标准 HTTP/1.1 CONNECT：authority 解析、鉴权、独立 listener、双向隧道 | `ConnectTarget/parse_connect_authority/ConnectServerApp` |
-| `router.rs` | 73 | 选路：加权/粘滞/隔离/原子替换/套利缩放/主动健康探测闸门 | `RouterEngine/NodeFilter/normalize_domain/ProbeFailureOutcome` |
+| `router.rs` | 76 | 选路：加权/粘滞/隔离/原子替换/套利缩放/主动健康探测闸门 | `RouterEngine/NodeFilter/normalize_domain/ProbeFailureOutcome` |
 | `model.rs` | 0 | 模型：节点/规格/上下文＋tier 归一 | `ProxyNode/canonical_tier/RoutingSpec/ProxyContext/EgressProto` |
 | `free_pool/mod.rs` | 85 | 免费第二线：抓取/两级质检/注册/熔断/合并 | `FreePoolWorker/Source/Verifier/FreeProto/is_routable_ip` |
 | `bandit.rs` | 18 | LinUCB d=4 选路＋分档遗忘＋免费风险溢价 | `forget_every_for_tier/cost_weight_for_tier/FREE_RISK_PREMIUM` |
@@ -97,14 +97,12 @@
 | `router/health.rs` | 主动健康探测回灌：阈值判定＋安全阀＋冷却＋免费池抽样 | `record_probe_failure/probe_candidates/sweep_active_health` |
 | `router/quarantine.rs` | 两级隔离表：归一 domain → ip → 到期时刻（零分配热路径） | `is_quarantined_normalized/set_quarantine` |
 | `router/node_mgmt.rs` | 控制面：增删节点＋厂商调权＋原子换池（含僵尸健康条目清理） | `add_node/remove_node/replace_vendor_nodes` |
-| `router/buckets.rs` | GW-6 分桶索引：按 (tier, country, proto) 建桶，供 O(1) 选路快路径 | `build_buckets` |
+| `router/buckets.rs` | 不可变主池及派生的 (tier, country, proto) 候选索引 | `RoutingSnapshot/bucket` |
 | `router/tests.rs` | `router` 的既有单测（原 `router.rs` 末尾 `mod tests` 迁出） | — |
 | `router/health_tests.rs` | 主动健康单测：阈值/安全阀/粘滞失效/冷却/抽样/并发 | — |
 
-**拆分是纯搬移**：方法逐字迁移，行为零变更；子模块经 `use super::*;` 继承父模块
-的私有字段与自由函数，**不做 `pub(crate) use x::*` 再导出**——固有方法（inherent
-method）调用方直接 `engine.foo()` 即可，再导出会触发 `unused_imports`（`use super::*`
-的 glob-of-glob 不算"使用"）。
+R1 将主池和索引作为同一快照发布。一次选路尝试只借用一代，粘滞命中也从这一代
+取回节点；重试可见新一代。主动健康和域级隔离仍独立更新。
 
 ### 1.2 `free_pool` 内部子模块（OPT-R18 P2-1 第二批拆分）
 
@@ -263,7 +261,7 @@ Redis 7（6379）/ ClickHouse 24（8123）/ Prometheus 2.53（9090）/ Grafana 1
 | `test_allocs.rs` | 0 | Process-wide allocation counter for test builds | `Counting/ALLOCS` |
 | `gateway/mod.rs` | 45 | Data plane: auth/routing/forwarding/retry/metering/telemetry/bridge; settlement callback plus cancellation-safe context guard | `SmartProxyGateway/should_reject_missing_api_key/resolve_bandit_context/status_for_auth_error` |
 | `connect.rs` | 28 | Optional standard HTTP/1.1 CONNECT: authority parsing, auth, standalone listener, bidirectional tunnel | `ConnectTarget/parse_connect_authority/ConnectServerApp` |
-| `router.rs` | 73 | Routing: weighted/sticky/quarantine/atomic swap/arbitrage scaling/active-health gate | `RouterEngine/NodeFilter/normalize_domain/ProbeFailureOutcome` |
+| `router.rs` | 76 | Routing: weighted/sticky/quarantine/atomic swap/arbitrage scaling/active-health gate | `RouterEngine/NodeFilter/normalize_domain/ProbeFailureOutcome` |
 | `model.rs` | 0 | Models: node/spec/context + tier canonicalization | `ProxyNode/canonical_tier/RoutingSpec/ProxyContext/EgressProto` |
 | `startup_config.rs` | 6 | Startup configuration: typed preflight, Admin/Gateway/Metrics/CONNECT/Redis/TenantStore/API key parsing, non-Unicode rejection, and sanitized diagnostics | `StartupConfigInput/StartupConfig/parse_startup_config` |
 | `free_pool/mod.rs` | 85 | Free 2nd line: fetch/two-stage verify/registry/circuit-break/merge | `FreePoolWorker/Source/Verifier/FreeProto/is_routable_ip` |
@@ -328,8 +326,7 @@ Shutdown coordinator behaviour tests live in a dedicated submodule and cover dra
 quarantine + active health + arbitrage scaling + control-plane mutation all mixed
 together). P2-1 splits it by responsibility into the parent module `router.rs`
 (structure + constructors) plus 5 submodule files. **Submodule tests are folded
-into the `router.rs` row above** (73), so submodules stay folded into their parent row —
-readers build their mental model by responsibility, and 7 rows would mislead them.
+into the `router.rs` row above**.
 
 | Submodule | Responsibility | Key APIs |
 |-----------|----------------|-----------|
@@ -337,16 +334,13 @@ readers build their mental model by responsibility, and 7 rows would mislead the
 | `router/health.rs` | Active-health probe feedback: threshold decision + safety valve + cooldown + free-pool sampling | `record_probe_failure/probe_candidates/sweep_active_health` |
 | `router/quarantine.rs` | Two-level quarantine table: normalized domain → ip → expiry (zero-allocation hot path) | `is_quarantined_normalized/set_quarantine` |
 | `router/node_mgmt.rs` | Control plane: add/remove node + vendor reweight + atomic pool swap (incl. zombie health cleanup) | `add_node/remove_node/replace_vendor_nodes` |
-| `router/buckets.rs` | GW-6 bucket index: bucket by (tier, country, proto) for the O(1) selection fast path | `build_buckets` |
+| `router/buckets.rs` | Immutable node pool and derived (tier, country, proto) candidate index | `RoutingSnapshot/bucket` |
 | `router/tests.rs` | `router`'s existing unit tests (moved out of `router.rs`'s trailing `mod tests`) | — |
 | `router/health_tests.rs` | Active-health unit tests: threshold/safety valve/sticky invalidation/cooldown/sampling/concurrency | — |
 
-**The split is a pure move**: methods migrated verbatim, zero behaviour change;
-submodules inherit the parent's private fields and free functions via
-`use super::*;`, and deliberately do **not** re-export with
-`pub(crate) use x::*` — inherent methods need no import (callers just write
-`engine.foo()`), and re-exporting would trip `unused_imports` (a glob-of-glob
-via `use super::*` does not count as a "use").
+R1 publishes the pool and index in one snapshot. Each selection attempt borrows
+one generation, including sticky lookup; a retry may see a newer generation.
+Active health and per-domain quarantine remain independently updated.
 
 ### 1.2 `free_pool` internal submodules (OPT-R18 P2-1, second batch)
 

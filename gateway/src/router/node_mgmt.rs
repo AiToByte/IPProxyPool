@@ -17,12 +17,10 @@ use crate::model::ProxyNode;
 use std::sync::Arc;
 
 impl RouterEngine {
-    pub(crate) fn store_nodes(&self, next: Vec<Arc<ProxyNode>>) {
-        let buckets = Self::build_buckets(&next);
-        let hot_nodes = Self::build_hot_nodes(&next);
-        self.pools.store(Arc::new(next));
-        self.buckets.store(Arc::new(buckets));
-        self.hot_nodes.store(Arc::new(hot_nodes));
+    /// Call while holding `write_lock` from the start of the read-modify-write.
+    fn store_nodes(&self, next: Vec<Arc<ProxyNode>>) {
+        self.snapshot
+            .store(Arc::new(buckets::RoutingSnapshot::new(next)));
         // 步骤 54：池已换 ⇒ 旧的主动健康条目里有相当一部分指向**已不存在**的节点
         // （僵尸）。不清理的话，这些 addr 会一直占着健康表，且计数类指标失真。
         // 在此清理（而非等探针 tick）是必要的：控制面换池后**立刻**就该反映现状。
@@ -45,13 +43,15 @@ impl RouterEngine {
     }
     pub fn replace_vendor_nodes(&self, prefix: &str, nodes: Vec<ProxyNode>) {
         let _guard = self.write_lock.lock();
-        let guard = self.pools.load();
+        let guard = self.snapshot.load();
         let replaced_addrs: Vec<String> = guard
+            .nodes()
             .iter()
             .filter(|n| n.provider.starts_with(prefix))
             .map(|n| n.addr.clone())
             .collect();
         let mut next: Vec<Arc<ProxyNode>> = guard
+            .nodes()
             .iter()
             .filter(|n| !n.provider.starts_with(prefix))
             .map(Arc::clone)
@@ -68,11 +68,11 @@ impl RouterEngine {
     }
     pub fn add_node(&self, node: ProxyNode) -> Result<(), String> {
         let _guard = self.write_lock.lock();
-        let guard = self.pools.load();
-        if guard.iter().any(|n| n.addr == node.addr) {
+        let guard = self.snapshot.load();
+        if guard.nodes().iter().any(|n| n.addr == node.addr) {
             return Err(format!("node {} already exists", node.addr));
         }
-        let mut next: Vec<Arc<ProxyNode>> = guard.iter().cloned().collect();
+        let mut next = guard.nodes().to_vec();
         next.push(Arc::new(node));
         drop(guard);
         self.store_nodes(next);
@@ -80,12 +80,18 @@ impl RouterEngine {
     }
     pub fn remove_node(&self, addr: &str) -> Option<ProxyNode> {
         let _guard = self.write_lock.lock();
-        let guard = self.pools.load();
+        let guard = self.snapshot.load();
         let removed = guard
+            .nodes()
             .iter()
             .find(|n| n.addr == addr)
             .map(|n| (**n).clone())?;
-        let next: Vec<Arc<ProxyNode>> = guard.iter().filter(|n| n.addr != addr).cloned().collect();
+        let next: Vec<Arc<ProxyNode>> = guard
+            .nodes()
+            .iter()
+            .filter(|n| n.addr != addr)
+            .cloned()
+            .collect();
         drop(guard);
         self.store_nodes(next);
         // 自动调权基准表与 SLA 自动摘除意图均不能跨节点生命周期复用。
@@ -95,8 +101,9 @@ impl RouterEngine {
     }
     pub fn adjust_vendor_weight(&self, vendor: &str, country: &str, weight: u32) {
         let _guard = self.write_lock.lock();
-        let guard = self.pools.load();
+        let guard = self.snapshot.load();
         let next: Vec<Arc<ProxyNode>> = guard
+            .nodes()
             .iter()
             .map(|n| {
                 if n.provider == vendor && n.country.eq_ignore_ascii_case(country) {
@@ -119,9 +126,9 @@ impl RouterEngine {
     /// 自动 SLA 调整入口：记录自动摘除意图，以区分 SLA 权重 0 与人工禁用。
     pub fn adjust_vendor_weight_from_sla(&self, vendor: &str, country: &str, weight: u32) {
         let _guard = self.write_lock.lock();
-        let guard = self.pools.load();
-        let mut next: Vec<Arc<ProxyNode>> = Vec::with_capacity(guard.len());
-        for node in guard.iter() {
+        let guard = self.snapshot.load();
+        let mut next: Vec<Arc<ProxyNode>> = Vec::with_capacity(guard.nodes().len());
+        for node in guard.nodes().iter() {
             if node.provider != vendor || !node.country.eq_ignore_ascii_case(country) {
                 next.push(Arc::clone(node));
                 continue;
@@ -166,8 +173,9 @@ impl RouterEngine {
     pub fn set_paid_weight_boost(&self, boost_percent: u32) {
         let _guard = self.write_lock.lock();
         let boost = boost_percent.clamp(1, 500);
-        let guard = self.pools.load();
+        let guard = self.snapshot.load();
         let next: Vec<Arc<ProxyNode>> = guard
+            .nodes()
             .iter()
             .map(|n| {
                 // 零权重表示显式摘除，含关闭自动调权的因子 100 也不得复活。
@@ -187,11 +195,11 @@ impl RouterEngine {
         self.store_nodes(next);
     }
     pub fn get_node_by_addr(&self, addr: &str) -> Option<Arc<ProxyNode>> {
-        let guard = self.pools.load();
-        guard.iter().find(|n| n.addr == addr).cloned()
+        let guard = self.snapshot.load();
+        guard.nodes().iter().find(|n| n.addr == addr).cloned()
     }
     pub fn list_nodes(&self, filter: &NodeFilter) -> Vec<Arc<ProxyNode>> {
-        let guard = self.pools.load();
+        let guard = self.snapshot.load();
         let tier = filter.tier.as_deref().map(|t: &str| t.to_ascii_lowercase());
         let country = filter
             .country
@@ -202,6 +210,7 @@ impl RouterEngine {
             .as_deref()
             .map(|p: &str| p.to_ascii_lowercase());
         guard
+            .nodes()
             .iter()
             .filter(|n| {
                 tier.as_deref()
@@ -218,8 +227,9 @@ impl RouterEngine {
     }
     pub(crate) fn prune_free_scales(&self) {
         let live: std::collections::HashSet<(String, String)> = self
-            .pools
+            .snapshot
             .load()
+            .nodes()
             .iter()
             .map(|n| scale_key(&n.provider, &n.country))
             .collect();
@@ -234,8 +244,9 @@ impl RouterEngine {
         } else {
             self.free_scale.insert(scale_key(vendor, country), factor);
         }
-        let guard = self.pools.load();
+        let guard = self.snapshot.load();
         let next: Vec<Arc<ProxyNode>> = guard
+            .nodes()
             .iter()
             .map(|n| {
                 if n.provider == vendor && n.country.eq_ignore_ascii_case(country) {
@@ -255,8 +266,7 @@ impl RouterEngine {
             })
             .collect();
         drop(guard);
-        // 步骤 52：此前只 store `pools`，漏重建 buckets/hot_nodes ⇒ **对全指定
-        // tier+country+proto 的桶快路径仍拿旧权重选路**（factor=0 摘除对桶无效）。
+        // Publish the updated weights and rebuilt buckets together.
         self.store_nodes(next);
     }
 }

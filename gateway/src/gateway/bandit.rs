@@ -134,22 +134,22 @@ impl SmartProxyGateway {
         context: &VectorD,
     ) -> Option<Arc<ProxyNode>> {
         let now = std::time::Instant::now();
-        // OPT-R15：分档最小探索配额。仅在初始选路（excluded 为空）时检查与更新窗口；
-        // 重试路径属于同一逻辑请求，不重复计数。
-        let forced_tier = if excluded.is_empty() {
-            self.tier_quota_forced_tier(spec, excluded, now)
-        } else {
-            None
-        };
-        // 过滤条件与顺序逐字沿用 `RouterEngine::get_healthy_candidates_excluding`
-        // （`excluded` 先判、`matches` 后判）⇒ 候选集合与顺序不变。
-        let mut best: Option<(Arc<ProxyNode>, Arc<BanditArm>)> = None;
-        let mut best_score = f64::NEG_INFINITY;
-        // OPT-R13：`t`（全局选路步数）**每个请求取一次**，放在候选循环**外**。
-        // 若在 `compute_ucb_score` 内部自增，`t` 会按候选数增长（池 2000 时
-        // 一请求 +2000），`t` 失去"请求数"含义、探索项被放大到失真。
-        let t = self.bandit_engine.next_selection_step();
-        self.router.with_pools(|pool| {
+        let best = self.router.with_pools(|pool| {
+            // OPT-R15：分档最小探索配额。仅在初始选路（excluded 为空）时检查与更新窗口；
+            // 重试路径属于同一逻辑请求，不重复计数。
+            let forced_tier = if excluded.is_empty() {
+                self.tier_quota_forced_tier(pool, spec, excluded, now)
+            } else {
+                None
+            };
+            // 过滤条件与顺序逐字沿用 `RouterEngine::get_healthy_candidates_excluding`
+            // （`excluded` 先判、`matches` 后判）⇒ 候选集合与顺序不变。
+            let mut best: Option<(Arc<ProxyNode>, Arc<BanditArm>)> = None;
+            let mut best_score = f64::NEG_INFINITY;
+            // OPT-R13：`t`（全局选路步数）**每个请求取一次**，放在候选循环**外**。
+            // 若在 `compute_ucb_score` 内部自增，`t` 会按候选数增长（池 2000 时
+            // 一请求 +2000），`t` 失去"请求数"含义、探索项被放大到失真。
+            let t = self.bandit_engine.next_selection_step();
             for n in pool {
                 if excluded.iter().any(|e| e == &n.addr) {
                     continue;
@@ -173,6 +173,7 @@ impl SmartProxyGateway {
                     best = Some((Arc::clone(n), arm));
                 }
             }
+            best
         });
         // OPT-R15：初始选路完成后，将选中 tier 推入配额窗口。
         if excluded.is_empty() {
@@ -196,25 +197,24 @@ impl SmartProxyGateway {
     /// 返回 `None` 表示无需强制（正常 UCB 选路）。
     fn tier_quota_forced_tier(
         &self,
+        pool: &[Arc<ProxyNode>],
         spec: &RoutingSpec,
         excluded: &[String],
         now: std::time::Instant,
     ) -> Option<String> {
         // 第一遍：收集有候选的 tier 集合。
         let mut candidate_tiers: Vec<String> = Vec::new();
-        self.router.with_pools(|pool| {
-            for n in pool {
-                if excluded.iter().any(|e| e == &n.addr) {
-                    continue;
-                }
-                if !self.router.matches_node(n, spec, now) {
-                    continue;
-                }
-                if !candidate_tiers.contains(&n.tier) {
-                    candidate_tiers.push(n.tier.clone());
-                }
+        for n in pool {
+            if excluded.iter().any(|e| e == &n.addr) {
+                continue;
             }
-        });
+            if !self.router.matches_node(n, spec, now) {
+                continue;
+            }
+            if !candidate_tiers.contains(&n.tier) {
+                candidate_tiers.push(n.tier.clone());
+            }
+        }
         if candidate_tiers.len() <= 1 {
             // 只有一个 tier 有候选时，配额无意义（无处可切）。
             return None;
@@ -233,15 +233,14 @@ impl SmartProxyGateway {
         let mut best_tier: Option<&String> = None;
         let mut best_count = usize::MAX;
         for t in &absent {
-            let count = self.router.with_pools(|pool| {
-                pool.iter()
-                    .filter(|n| {
-                        !excluded.iter().any(|e| e == &n.addr)
-                            && self.router.matches_node(n, spec, now)
-                            && n.tier == **t
-                    })
-                    .count()
-            });
+            let count = pool
+                .iter()
+                .filter(|n| {
+                    !excluded.iter().any(|e| e == &n.addr)
+                        && self.router.matches_node(n, spec, now)
+                        && n.tier == **t
+                })
+                .count();
             if count < best_count {
                 best_count = count;
                 best_tier = Some(t);

@@ -73,6 +73,77 @@ fn spec_exact(tier: &str, country: &str, proto: EgressProto) -> RoutingSpec {
 }
 
 #[test]
+fn r1_sticky_selection_returns_the_published_node() {
+    let router = RouterEngine::new(fixtures());
+    let spec = RoutingSpec {
+        session_id: Some("known-session".into()),
+        ..spec_exact("residential", "US", EgressProto::Http)
+    };
+    let bound = router.select_node(&spec).expect("initial node");
+
+    router.adjust_vendor_weight("mock-a", "US", 29);
+
+    let selected = router
+        .select_node(&spec)
+        .expect("sticky node still eligible");
+    assert_eq!(bound.addr, selected.addr);
+    assert_eq!(selected.weight, 29);
+    let published = router
+        .get_node_by_addr(&selected.addr)
+        .expect("published node");
+    assert!(Arc::ptr_eq(&selected, &published));
+}
+
+#[test]
+fn r1_bucket_and_full_scan_use_the_same_country_matching() {
+    let router = RouterEngine::new(fixtures());
+    let spec = spec_exact("residential", "uS", EgressProto::Http);
+
+    let candidates = router.get_healthy_candidates(&spec);
+    assert_eq!(candidates.len(), 1);
+    assert_eq!(router.select_node(&spec).as_ref(), candidates.first());
+}
+
+#[test]
+fn r1_in_progress_selection_keeps_its_generation_after_reload() {
+    let mut nodes = fixtures().into_iter();
+    let old = nodes.next().expect("old node");
+    let new = ProxyNode::new(
+        "10.0.0.2".into(),
+        old.port,
+        None,
+        None,
+        old.country.clone(),
+        old.tier.clone(),
+        old.provider.clone(),
+        42,
+    );
+    let spec = spec_exact(&old.tier, &old.country, EgressProto::Http);
+    let router = RouterEngine::new(vec![old.clone()]);
+
+    std::thread::scope(|scope| {
+        let (loaded, ready_to_publish) = std::sync::mpsc::channel();
+        let (published, ready_to_read) = std::sync::mpsc::channel();
+        let writer_router = &router;
+        scope.spawn(move || {
+            ready_to_publish.recv().expect("reader has old snapshot");
+            writer_router.reload_nodes(vec![new]);
+            published.send(()).expect("reader waits for publication");
+        });
+
+        let snapshot = router.snapshot.load();
+        loaded.send(()).expect("start reload");
+        ready_to_read.recv().expect("reload completed");
+        let selected = router
+            .select_in_snapshot(&snapshot, &spec, &[], Instant::now())
+            .expect("old bucket is still available");
+        assert_eq!(*selected, old);
+        assert!(Arc::ptr_eq(&selected, &snapshot.nodes()[0]));
+        assert_eq!(router.select_node(&spec).expect("new bucket").weight, 42);
+    });
+}
+
+#[test]
 fn control_plane_add_and_remove_node() {
     let r = RouterEngine::new(fixtures());
     let n = ProxyNode::new(

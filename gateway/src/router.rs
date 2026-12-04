@@ -5,7 +5,7 @@
 //! `snapshot_all` 导出全量快照（供网关臂表修剪用），三者皆为长稳运行防内存泄漏之用。
 
 use crate::janitor;
-use crate::model::{EgressProto, ProxyNode};
+use crate::model::ProxyNode;
 use arc_swap::ArcSwap;
 use dashmap::{DashMap, DashSet};
 use parking_lot::Mutex;
@@ -16,7 +16,6 @@ use parking_lot::Mutex;
 use rand::seq::SliceRandom;
 #[cfg(test)]
 use rand::Rng;
-use std::collections::HashMap;
 use std::sync::atomic::AtomicUsize;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -89,20 +88,6 @@ pub fn normalize_domain(raw: &str) -> String {
     host.trim_end_matches('.').to_ascii_lowercase()
 }
 
-/// GW-6 Top-K 热节点数量（按 weight 降序截断，供分桶未命中时的快速兜底）。
-/// 64 个节点足以覆盖高流量热点，内存占用 negligible；每次池替换时重排。
-pub(crate) const HOT_NODES_K: usize = 64;
-
-/// GW-6 选路分桶键（tier + country + proto）。
-/// 用于 O(1) 哈希命中候选桶，替代全量池 O(N) 扫描，显著降低数据面延迟。
-/// `proto` 存 `Some`（Http/Socks5/Socks4），分桶与 `matches` 的 proto 隔离语义对齐。
-#[derive(Debug, Clone, Hash, PartialEq, Eq)]
-pub(crate) struct BucketKey {
-    pub tier: String,
-    pub country: String,
-    pub proto: Option<EgressProto>,
-}
-
 /// 步骤 54：主动健康连续失败阈值默认值（连续 `Dead` 达到该值才摘除）。
 pub const DEFAULT_PROBE_FAILURE_THRESHOLD: u32 = 3;
 
@@ -148,9 +133,9 @@ struct ActiveHealthState {
 }
 
 pub struct RouterEngine {
-    /// R2-6：池内节点以 `Arc` 持有。读路径只做 `Arc` 克隆（一次原子 +1，
-    /// 不碰 `ip/country/tier/provider` 四个 `String`）；控制面整体替换仍无锁。
-    pools: ArcSwap<Vec<Arc<ProxyNode>>>,
+    /// One publication for the nodes and all their static indexes. Dynamic
+    /// health, quarantine and session state stay outside this generation.
+    snapshot: ArcSwap<buckets::RoutingSnapshot>,
     /// 步骤 52：**所有池写入**的串行化锁。
     ///
     /// # 为什么必须有
@@ -203,14 +188,6 @@ pub struct RouterEngine {
     /// NEXT-B6：免费套利因子表（(provider, country小写)→factor；`merge_once` 应用，
     /// 审计 scale 不再被下轮合并覆盖；缺省 1.0；键空间随池多样性有界）。
     free_scale: DashMap<(String, String), f64>,
-    /// GW-6：按 (tier, country, proto) 分桶的只读索引。
-    /// 写路径（reload/replace/adjust）原子重建，读路径 O(1) 哈希命中候选桶，
-    /// 避免 O(N) 全量池扫描，显著降低数据面选路延迟（免费池缺省 2000 节点时
-    /// 每请求从 ~2000 次归一/匹配降至同桶十几次）。
-    buckets: ArcSwap<HashMap<BucketKey, Vec<Arc<ProxyNode>>>>,
-    /// GW-6：Top-K 热节点（按 weight 降序截断 HOT_NODES_K），供分桶未命中时的
-    /// 快速兜底。每次池替换时重排，无访问计数器开销，实现简单且可预测。
-    hot_nodes: ArcSwap<Vec<Arc<ProxyNode>>>,
     /// GW-6 自动调权：付费节点基准权重（addr → boost 前的原始权重），供
     /// 免费池干旱时上调付费权重、恢复后还原。仅记录非 free provider 节点。
     paid_base_weight: DashMap<String, u32>,
@@ -319,17 +296,13 @@ impl RouterEngine {
         probe_failure_threshold: u32,
         probe_unhealthy_cooldown_secs: u64,
     ) -> Self {
-        let pools_vec: Vec<Arc<ProxyNode>> = initial_nodes.into_iter().map(Arc::new).collect();
-        let buckets = Self::build_buckets(&pools_vec);
-        let hot_nodes = Self::build_hot_nodes(&pools_vec);
+        let nodes = initial_nodes.into_iter().map(Arc::new).collect();
         Self {
-            pools: ArcSwap::from_pointee(pools_vec),
+            snapshot: ArcSwap::from_pointee(buckets::RoutingSnapshot::new(nodes)),
             write_lock: Mutex::new(()),
             session_store: DashMap::new(),
             quarantine_map: DashMap::new(),
             free_scale: DashMap::new(),
-            buckets: ArcSwap::from_pointee(buckets),
-            hot_nodes: ArcSwap::from_pointee(hot_nodes),
             paid_base_weight: DashMap::new(),
             sla_derated_nodes: DashSet::new(),
             active_health: DashMap::new(),

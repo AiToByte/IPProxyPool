@@ -437,7 +437,7 @@ fn opt_r18_active_health_gate_matches_table_under_concurrency() {
     }
 
     // 安全阀：并发下**绝不能**把池摘空 ⇒ 至少还剩 1 个可用节点。
-    let (eligible, unhealthy) = r.count_eligible_and_unhealthy(Instant::now());
+    let (eligible, unhealthy) = r.count_eligible_and_unhealthy(&r.snapshot.load(), Instant::now());
     assert_eq!(eligible, 8);
     assert!(
         eligible - unhealthy >= 1,
