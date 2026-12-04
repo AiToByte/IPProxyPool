@@ -1,6 +1,6 @@
 //! Monotonic fetch scheduling and a bounded-age view of the last usable feed.
 
-use super::{FetchOutcome, FreePoolConfig, RawNode, Source, SourceSpec};
+use super::{FetchOutcome, FreePoolConfig, RawNode, Source, SourceHttpClient, SourceSpec};
 use crate::metrics::MetricsRegistry;
 use parking_lot::Mutex;
 use std::{sync::Arc, time::Duration};
@@ -165,7 +165,7 @@ impl SourceRuntime {
 
 pub(super) struct FeedRunner<'a> {
     runtime: &'a SourceRuntime,
-    client: &'a reqwest::Client,
+    client: &'a SourceHttpClient,
     metrics: &'a MetricsRegistry,
     slots: &'a Semaphore,
     timeout: Duration,
@@ -175,7 +175,7 @@ pub(super) struct FeedRunner<'a> {
 impl<'a> FeedRunner<'a> {
     pub(super) fn new(
         runtime: &'a SourceRuntime,
-        client: &'a reqwest::Client,
+        client: &'a SourceHttpClient,
         metrics: &'a MetricsRegistry,
         slots: &'a Semaphore,
         config: &FreePoolConfig,
@@ -196,16 +196,13 @@ impl<'a> FeedRunner<'a> {
         }
     }
 
-    #[allow(dead_code)]
     pub(super) async fn run(
         mut self,
         ready: mpsc::UnboundedSender<()>,
         mut stop: tokio::sync::watch::Receiver<bool>,
     ) {
         let work = async {
-            tokio::time::sleep(self.schedule.jitter().min(MAX_STARTUP_STAGGER)).await;
-            let mut next = self.refresh().await;
-            let _ = ready.send(());
+            let mut next = self.first_refresh(ready).await;
             loop {
                 tokio::time::sleep_until(next).await;
                 next = self.refresh().await;

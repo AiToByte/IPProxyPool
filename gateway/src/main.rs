@@ -214,6 +214,15 @@ fn env_str(key: &str, default: &str) -> String {
         .unwrap_or_else(|| default.to_string())
 }
 
+/// An unreadable security setting must never fall back to an empty policy.
+fn free_source_policy_env(key: &'static str) -> Result<String, &'static str> {
+    match std::env::var(key) {
+        Ok(value) => Ok(value),
+        Err(std::env::VarError::NotPresent) => Ok(String::new()),
+        Err(std::env::VarError::NotUnicode(_)) => Err(key),
+    }
+}
+
 /// R2-8 间隔秒数读值（非法/0 回落默认；单位秒）。
 fn env_secs(key: &str, default_secs: u64) -> Duration {
     std::env::var(key)
@@ -940,12 +949,26 @@ async fn setup_gateway() -> Server {
                 .unwrap_or(3),
             geo_enforce: env_str("GEOIP_ENFORCE_MISMATCH", "0") == "1",
         };
+        let source_client = (|| {
+            free_pool::SourceHttpClient::new(
+                &free_source_policy_env("FREE_SOURCE_DENY_CIDRS")?,
+                &free_source_policy_env("FREE_SOURCE_EXTRA_PORTS")?,
+                free_config.fetch_timeout,
+            )
+        })();
         let free_router = router.clone();
         let free_metrics = metrics.clone();
         let free_stop = shutdown_tx.subscribe();
         let free_stop_for_worker = free_stop.clone();
         tokio::spawn(async move {
             tokio::time::sleep(startup_jitter()).await;
+            let source_client = match source_client {
+                Ok(client) => client,
+                Err(error) => {
+                    log::error!("[FreePool] source collection disabled: {error}");
+                    return;
+                }
+            };
             log::info!("[FreePool] staggered start (second supply line)");
             supervise_until(
                 "free_pool",
@@ -958,8 +981,11 @@ async fn setup_gateway() -> Server {
                     )
                     .with_geo(free_geo.clone());
                     let worker_stop = free_stop_for_worker.clone();
-                    // VPN-IMMUNE：共享 Client 禁系统代理（`free_pool::shared_client`）。
-                    async move { w.run(free_pool::shared_client(), worker_stop).await }
+                    let source_client = source_client.clone();
+                    async move {
+                        w.run(free_pool::shared_client(), source_client, worker_stop)
+                            .await
+                    }
                 },
                 free_stop,
             )

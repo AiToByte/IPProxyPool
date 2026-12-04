@@ -58,7 +58,7 @@ async fn configured_catalog_feed_fetches_on_its_interval_not_legacy_tick() {
     let metrics = MetricsRegistry::new();
     let slots = tokio::sync::Semaphore::new(1);
     let config = test_free_pool_config();
-    let client = shared_client();
+    let client = SourceHttpClient::fixture();
     let mut runner = FeedRunner::new(&runtime, &client, &metrics, &slots, &config);
     let (ready, _receiver) = tokio::sync::mpsc::unbounded_channel();
     let next = runner.first_refresh(ready).await;
@@ -180,23 +180,122 @@ fn test_source_spec_with_protocol(id: &str, endpoint: &str, protocol: ProtocolHi
     SourceSpec::new(id, "test", endpoint, SourceKind::Text, protocol).unwrap()
 }
 
-#[tokio::test]
-async fn source_url_policy_rejects_private_and_non_https_targets() {
-    assert!(ensure_safe_source_url("http://127.0.0.1:8080/feed")
-        .await
-        .is_ok());
-    assert!(ensure_safe_source_url("https://10.0.0.1/feed")
-        .await
+#[test]
+fn source_transport_checks_addresses_and_url_before_sending() {
+    use super::source_http::SourcePolicy;
+    let policy = SourcePolicy::parse("8.8.8.0/24", "8443").unwrap();
+    assert!(policy.url("https://example.test/feeds").is_ok());
+    assert!(policy.url("https://example.test:8443/feeds").is_ok());
+    for url in [
+        "https://example.test:9443/feeds",
+        "https://user:pass@example.test/feeds",
+        "http://example.test/feeds",
+        "https://[::1]/feeds",
+        "https://127.0.0.1/feeds",
+        "https://8.8.8.8/feeds",
+    ] {
+        assert!(policy.url(url).is_err());
+    }
+    let allowed = "1.1.1.1:0".parse().unwrap();
+    assert_eq!(
+        policy
+            .connector_addresses([
+                "127.0.0.1:0".parse().unwrap(),
+                "8.8.8.8:0".parse().unwrap(),
+                "[::1]:0".parse().unwrap(),
+                allowed
+            ])
+            .unwrap(),
+        vec![allowed]
+    );
+    assert!(policy
+        .connector_addresses(["10.0.0.1:0".parse().unwrap()])
         .is_err());
-    assert!(ensure_safe_source_url("http://example.test/feed")
-        .await
-        .is_err());
+    assert!(SourcePolicy::parse("invalid", "").is_err());
 }
 
-#[test]
-fn shared_client_does_not_follow_redirects() {
-    let client = shared_client();
-    assert!(client.get("https://example.test").build().is_ok());
+#[tokio::test]
+async fn source_transport_returns_redirect_without_following_it() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        let mut buf = [0; 2048];
+        assert!(socket.read(&mut buf).await.unwrap() > 0);
+        socket
+            .write_all(
+                format!(
+                    "HTTP/1.1 302 Found
+Location: http://{addr}/next
+Content-Length: 0
+Connection: close
+
+"
+                )
+                .as_bytes(),
+            )
+            .await
+            .unwrap();
+    });
+    let response = SourceHttpClient::fixture()
+        .get(&format!("http://{addr}/feed"))
+        .unwrap()
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::FOUND);
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn uri_source_does_not_confirm_empty_representation_with_etag() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        for (tag, body) in [
+            (
+                "good",
+                "http://8.8.8.8:80
+",
+            ),
+            ("empty", ""),
+            (
+                "new",
+                "socks5://1.1.1.1:1080
+",
+            ),
+        ] {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buf = [0; 2048];
+            let n = socket.read(&mut buf).await.unwrap();
+            let request = String::from_utf8_lossy(&buf[..n]).to_ascii_lowercase();
+            assert!(!request.contains("if-none-match: empty"));
+            socket
+                .write_all(
+                    format!(
+                        "HTTP/1.1 200 OK
+ETag: {tag}
+Content-Length: {}
+Connection: close
+
+{body}",
+                        body.len()
+                    )
+                    .as_bytes(),
+                )
+                .await
+                .unwrap();
+        }
+    });
+    let source = UriSource::new("test", format!("http://{addr}/feed"));
+    let client = SourceHttpClient::fixture();
+    assert_eq!(source.fetch(&client).await.unwrap().nodes.len(), 1);
+    assert!(source.fetch(&client).await.unwrap().nodes.is_empty());
+    let third = source.fetch(&client).await;
+    server.await.unwrap();
+    assert_eq!(third.unwrap().nodes[0].proto, FreeProto::Socks5);
 }
 
 #[test]
@@ -428,7 +527,7 @@ async fn source_returns_cached_snapshot_for_not_modified_response() {
         format!("http://127.0.0.1:{port}/feed"),
         FreeProto::Http,
     );
-    let client = reqwest::Client::new();
+    let client = SourceHttpClient::fixture();
     let first = source.fetch(&client).await.unwrap();
     let second = source.fetch(&client).await.unwrap();
 
@@ -546,7 +645,7 @@ async fn api_source_fetches_multiple_pages() {
                 .await;
         }
     });
-    let client = reqwest::Client::new();
+    let client = SourceHttpClient::fixture();
     let src = ApiSource::new("api", format!("http://127.0.0.1:{port}/list?limit=1")).with_pages(2);
     assert_eq!(src.pages, 2);
     // 缺 page 参数的 URL 补 page=2（含 limit 保留）。
@@ -559,9 +658,9 @@ async fn api_source_fetches_multiple_pages() {
 }
 
 #[tokio::test]
-async fn b10_first_page_uses_etag_second_fetch_304() {
+async fn paginated_source_keeps_confirmed_first_page_when_tail_is_empty() {
     // OPT-R4 B10：首页走 conditional_get——首轮存 ETag，次轮首页 304，
-    // 首页无产出但不计失败，次页照常合并（整体非 not_modified）。
+    // 首页重用自己的缓存，次页照常合并。
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
@@ -569,6 +668,7 @@ async fn b10_first_page_uses_etag_second_fetch_304() {
     let port = listener.local_addr().expect("addr").port();
     tokio::spawn(async move {
         // 首轮 page1＋page2；次轮 page1（带 If-None-Match）＋page2。
+        let mut tail_requests = 0;
         for _ in 0..4 {
             let (mut s, _) = listener.accept().await.expect("accept");
             let mut buf = [0u8; 2048];
@@ -589,9 +689,14 @@ async fn b10_first_page_uses_etag_second_fetch_304() {
                 "HTTP/1.1 304 Not Modified\r\nconnection: close\r\n\r\n".to_string()
             } else {
                 let body = if page == "2" {
-                    r#"{"data":[{"ip":"1.1.1.9","port":3128,"protocols":["https"],"country":"DE"}]}"#
+                    tail_requests += 1;
+                    if tail_requests == 1 {
+                        r#"{"data":[{"ip":"1.1.1.9","port":3128,"protocols":["https"],"country":"DE"}]}"#
+                    } else {
+                        r#"{"data":[]}"#
+                    }
                 } else {
-                    r#"{"data":[{"ip":"8.8.8.7","port":"8080","protocols":["http"],"country":"US"}]}"#
+                    r#"{"data":[{"ip":"8.8.8.7","port":"8080","protocols":["http"],"country":"US"},{"ip":"8.8.4.4","port":80}]}"#
                 };
                 format!(
                         "HTTP/1.1 200 OK\r\netag: \"v1\"\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
@@ -601,16 +706,17 @@ async fn b10_first_page_uses_etag_second_fetch_304() {
             let _ = s.write_all(resp.as_bytes()).await;
         }
     });
-    let client = reqwest::Client::new();
-    let src = ApiSource::new("api", format!("http://127.0.0.1:{port}/list?limit=1")).with_pages(2);
+    let client = SourceHttpClient::fixture();
+    let src = ApiSource::new("api", format!("http://127.0.0.1:{port}/list?limit=1"))
+        .with_pages(2)
+        .with_first_page_limit(1);
     let first = src.fetch(&client).await.expect("first fetch");
     assert!(!first.not_modified);
     assert_eq!(first.nodes.len(), 2);
     let second = src.fetch(&client).await.expect("second fetch");
-    // 首页 304 无产出，次页照常：整体 Ok 且非 not_modified，只剩次页节点。
+    // A page-one 304 confirms page one only. Page two is fetched again.
     assert!(!second.not_modified);
-    assert_eq!(second.nodes.len(), 1);
-    assert_eq!(second.nodes[0].ip, "1.1.1.9");
+    assert_eq!(second.nodes, first.nodes[..1]);
 }
 
 #[test]
@@ -702,7 +808,7 @@ async fn uri_source_fetches_and_honors_etag_not_modified() {
         }
     });
     let source = UriSource::new("uri0", format!("http://127.0.0.1:{port}/list.txt"));
-    let client = reqwest::Client::new();
+    let client = SourceHttpClient::fixture();
     let first = source.fetch(&client).await.unwrap();
     assert_eq!(first.nodes.len(), 1);
     assert!(!first.not_modified);
@@ -768,7 +874,7 @@ async fn paginated_api_rejects_oversized_and_error_responses() {
         });
         let source =
             ApiSource::new("pages", format!("http://127.0.0.1:{port}/?limit=1")).with_pages(2);
-        assert!(source.fetch(&reqwest::Client::new()).await.is_err());
+        assert!(source.fetch(&SourceHttpClient::fixture()).await.is_err());
     }
 }
 
@@ -797,7 +903,7 @@ async fn raw_source_rejects_oversized_and_error_responses() {
             format!("http://127.0.0.1:{port}/list"),
             FreeProto::Http,
         );
-        assert!(source.fetch(&reqwest::Client::new()).await.is_err());
+        assert!(source.fetch(&SourceHttpClient::fixture()).await.is_err());
     }
 }
 
@@ -875,7 +981,7 @@ async fn github_source_fetches_from_local_server() {
             )
             .await;
     });
-    let client = reqwest::Client::new();
+    let client = SourceHttpClient::fixture();
     let src = GitHubSource::new(
         "gh",
         format!("http://127.0.0.1:{port}/list.txt"),
@@ -933,7 +1039,7 @@ async fn github_source_etag_not_modified() {
             }
         }
     });
-    let client = reqwest::Client::new();
+    let client = SourceHttpClient::fixture();
     let src = GitHubSource::new(
         "gh",
         format!("http://127.0.0.1:{port}/list.txt"),
@@ -1007,7 +1113,7 @@ async fn api_source_etag_not_modified() {
     // R3-5：ApiSource 礼貌轮询（对齐 GitHub）：首轮存 ETag，次轮 304→not_modified。
     let body = r#"{"data":[{"ip":"8.8.8.7","port":"8080","protocols":["http"],"country":"US"}]}"#;
     let (port, seen) = spawn_etag_stub(body).await;
-    let client = reqwest::Client::new();
+    let client = SourceHttpClient::fixture();
     let src = ApiSource::new("api", format!("http://127.0.0.1:{port}/api"));
     let first = src.fetch(&client).await.expect("first");
     assert_eq!(first.nodes.len(), 1);
@@ -1025,7 +1131,7 @@ async fn html_source_etag_not_modified() {
     // R3-5：HtmlSource 礼貌轮询同理。
     let body = "<table><tr><td>8.8.8.7</td><td>8080</td></tr></table>";
     let (port, seen) = spawn_etag_stub(body).await;
-    let client = reqwest::Client::new();
+    let client = SourceHttpClient::fixture();
     let src = HtmlSource::new(
         "html",
         format!("http://127.0.0.1:{port}/list"),
@@ -1768,7 +1874,7 @@ impl Source for FailSource {
         self.name
     }
 
-    async fn fetch(&self, _client: &reqwest::Client) -> Result<FetchOutcome, String> {
+    async fn fetch(&self, _client: &SourceHttpClient) -> Result<FetchOutcome, String> {
         Err("boom".to_string())
     }
 }
@@ -1779,7 +1885,7 @@ async fn failed_source_trips_guard() {
     let bad: Box<dyn Source> = Box::new(FailSource { name: "bad" });
     let sources = vec![bad];
     let mut guards = vec![SourceGuard::new(3, 3)];
-    let client = reqwest::Client::new();
+    let client = SourceHttpClient::fixture();
     for tick in 0..3 {
         let raws = fetch_all(
             &sources,
@@ -1810,7 +1916,7 @@ impl Source for StubSource {
         self.name
     }
 
-    async fn fetch(&self, _client: &reqwest::Client) -> Result<FetchOutcome, String> {
+    async fn fetch(&self, _client: &SourceHttpClient) -> Result<FetchOutcome, String> {
         tokio::time::sleep(Duration::from_millis(self.delay_ms)).await;
         Ok(FetchOutcome::nodes(self.nodes.clone()))
     }
@@ -1832,7 +1938,7 @@ async fn fetch_all_preserves_source_order() {
     });
     let sources = vec![slow, fast];
     let mut guards = vec![SourceGuard::new(3, 3), SourceGuard::new(3, 3)];
-    let client = reqwest::Client::new();
+    let client = SourceHttpClient::fixture();
     let raws = fetch_all(
         &sources,
         &mut guards,
@@ -1868,7 +1974,7 @@ async fn b4_dedup_keeps_proto_variants() {
     });
     let sources = vec![a, b];
     let mut guards = vec![SourceGuard::new(3, 3), SourceGuard::new(3, 3)];
-    let client = reqwest::Client::new();
+    let client = SourceHttpClient::fixture();
     let raws = fetch_all(
         &sources,
         &mut guards,

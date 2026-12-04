@@ -14,8 +14,15 @@ pub struct ApiSource {
     pub url: String,
     /// NEXT-B2：并发抓取页数（1＝单页礼貌轮询；>1＝多页 plain-GET 合并，上限 5）。
     pub pages: usize,
-    etag: parking_lot::Mutex<Option<String>>,
-    last_modified: parking_lot::Mutex<Option<String>>,
+    first_page: parking_lot::Mutex<CachedApiPage>,
+    first_page_limit: usize,
+    validators: parking_lot::Mutex<FeedValidators>,
+}
+
+#[derive(Default)]
+struct CachedApiPage {
+    rows: Vec<RawNode>,
+    validators: FeedValidators,
 }
 
 /// NEXT-B2：API 分页上限（服务端负载礼貌；Geonode limit=100 时 3 页≈300 raw 足够）。
@@ -27,13 +34,19 @@ impl ApiSource {
             name,
             url,
             pages: 1,
-            etag: parking_lot::Mutex::new(None),
-            last_modified: parking_lot::Mutex::new(None),
+            first_page: parking_lot::Mutex::default(),
+            first_page_limit: usize::MAX,
+            validators: parking_lot::Mutex::default(),
         }
     }
 
     pub fn with_pages(mut self, pages: usize) -> Self {
         self.pages = pages.clamp(1, API_MAX_PAGES);
+        self
+    }
+
+    pub(super) fn with_first_page_limit(mut self, limit: usize) -> Self {
+        self.first_page_limit = limit.max(1);
         self
     }
 
@@ -69,14 +82,19 @@ impl ApiSource {
     }
 
     pub fn parse(source: &str, body: &str) -> Vec<RawNode> {
-        let v: serde_json::Value = match serde_json::from_str(body) {
-            Ok(v) => v,
-            Err(_) => return Vec::new(),
-        };
-        let arr = v.get("data").and_then(|d| d.as_array());
+        Self::parse_page(source, body).unwrap_or_default()
+    }
+
+    fn parse_page(source: &str, body: &str) -> Result<Vec<RawNode>, String> {
+        let value: serde_json::Value =
+            serde_json::from_str(body).map_err(|_| "invalid API response JSON".to_string())?;
+        let rows = value
+            .get("data")
+            .and_then(|data| data.as_array())
+            .ok_or("API response has no data array")?;
         let mut out = Vec::new();
         let mut bogon = 0u32;
-        for item in arr.into_iter().flatten() {
+        for item in rows {
             let ip = item.get("ip").and_then(|s| s.as_str()).unwrap_or("");
             if ip.is_empty() {
                 continue;
@@ -123,7 +141,7 @@ impl ApiSource {
         if bogon > 0 {
             log::debug!("[FreePool] api {source} dropped {bogon} bogon ips pre-TCP");
         }
-        out
+        Ok(out)
     }
 }
 
@@ -133,13 +151,12 @@ impl Source for ApiSource {
         self.name
     }
 
-    async fn fetch(&self, client: &reqwest::Client) -> Result<FetchOutcome, String> {
-        super::ensure_safe_source_url(&self.url).await?;
+    async fn fetch(&self, client: &SourceHttpClient) -> Result<FetchOutcome, String> {
         if self.pages <= 1 {
-            match conditional_get(client, &self.url, &self.etag, &self.last_modified).await? {
-                Some(body) => Ok(FetchOutcome::nodes(Self::parse(self.name, &body))),
-                None => Ok(FetchOutcome::not_modified()),
-            }
+            conditional_get(client, &self.url, &self.validators, |body| {
+                Self::parse(self.name, body)
+            })
+            .await
         } else {
             self.fetch_pages(client).await
         }
@@ -147,64 +164,57 @@ impl Source for ApiSource {
 }
 
 impl ApiSource {
-    /// NEXT-B2：多页并发抓取（plain-GET；ETag 只适用于单页礼貌轮询，多页礼貌靠
-    /// 上限 5 页＋外层 15s 超时）。单页失败容忍（其余页照常合并）；全失败才 Err。
-    /// OPT-R4 B10：首页走 conditional_get（复用源级 etag/last_modified；304 即
-    /// 本页无变更，不计失败；etag 按源共享的近似语义见注释）。
-    async fn fetch_pages(&self, client: &reqwest::Client) -> Result<FetchOutcome, String> {
-        // 首页条件 GET（与单页路径共享 etag 存储：Geonode ETag 按查询全局，
-        // 页间复用近似成立；不匹配时服务端回 200 全量，正确性安全）。
-        let first =
-            conditional_get(client, &self.page_url(1), &self.etag, &self.last_modified).await;
-        let mut nodes = Vec::new();
-        let mut ok_pages = 0u32;
-        let mut not_modified_pages = 0u32;
-        match first {
-            Ok(Some(body)) => {
-                ok_pages += 1;
-                nodes.extend(Self::parse(self.name, &body));
+    /// Only page one sends validators. A page-one 304 never confirms other pages.
+    async fn fetch_pages(&self, client: &SourceHttpClient) -> Result<FetchOutcome, String> {
+        let first_url = self.page_url(1);
+        // Stage validators locally. Cancellation while waiting for another page
+        // must leave the previous page-one validators and rows paired.
+        let validators = parking_lot::Mutex::new(self.first_page.lock().validators.clone());
+        let first = conditional_get(client, &first_url, &validators, |body| {
+            Self::parse(self.name, body)
+        });
+        let rest = futures::future::join_all((2..=self.pages).map(|page| async move {
+            let response = client
+                .get(&self.page_url(page))?
+                .send()
+                .await
+                .map_err(source_http::request_error)?;
+            let body = read_source_body(response).await?;
+            Self::parse_page(self.name, &body)
+        }));
+        let (first, rest) = tokio::join!(first, rest);
+        let mut confirmed = false;
+        let mut nodes = match first {
+            Ok(outcome) if outcome.not_modified => {
+                let rows = self.first_page.lock().rows.clone();
+                confirmed = !rows.is_empty();
+                rows
             }
-            Ok(None) => {
-                not_modified_pages += 1;
+            Ok(mut outcome) => {
+                outcome.nodes.truncate(self.first_page_limit);
+                confirmed = !outcome.nodes.is_empty();
+                *self.first_page.lock() = CachedApiPage {
+                    rows: outcome.nodes.clone(),
+                    validators: validators.into_inner(),
+                };
+                outcome.nodes
             }
-            Err(error) => log::warn!("[FreePool] api page 1 fetch failed: {error}"),
-        }
-        let futs: Vec<_> = (2..=self.pages)
-            .map(|p| {
-                let url = self.page_url(p);
-                async move {
-                    let checked = super::ensure_safe_source_url(&url).await;
-                    let r = match checked {
-                        Ok(()) => client.get(&url).send().await,
-                        Err(_) => return (p, None),
-                    };
-                    (p, Some(r))
+            Err(error) => {
+                log::warn!("[FreePool] api page 1 fetch failed: {error}");
+                Vec::new()
+            }
+        };
+        for (index, result) in rest.into_iter().enumerate() {
+            match result {
+                Ok(page) => {
+                    confirmed = true;
+                    nodes.extend(page);
                 }
-            })
-            .collect();
-        let results = futures::future::join_all(futs).await;
-        for (p, r) in results {
-            match r {
-                Some(Ok(resp)) => match read_source_body(resp).await {
-                    Ok(body) => {
-                        ok_pages += 1;
-                        nodes.extend(Self::parse(self.name, &body));
-                    }
-                    Err(e) => log::warn!("[FreePool] api page {p} read failed: {e}"),
-                },
-                Some(Err(error)) => log::warn!(
-                    "[FreePool] api page {p} fetch failed: {}",
-                    error.without_url()
-                ),
-                None => log::warn!("[FreePool] api page {p} rejected by source URL policy"),
+                Err(error) => log::warn!("[FreePool] api page {} fetch failed: {error}", index + 2),
             }
         }
-        if ok_pages == 0 {
-            if not_modified_pages > 0 {
-                // 全页 304：源未变更（SourceGuard 豁免，不计熔断）。
-                return Ok(FetchOutcome::not_modified());
-            }
-            return Err(format!("all {} api pages failed", self.pages));
+        if !confirmed {
+            return Err("no API page could be confirmed".into());
         }
         Ok(FetchOutcome::nodes(nodes))
     }
@@ -219,8 +229,7 @@ pub struct HtmlSource {
     pub name: &'static str,
     pub url: String,
     pub default_proto: FreeProto,
-    etag: parking_lot::Mutex<Option<String>>,
-    last_modified: parking_lot::Mutex<Option<String>>,
+    validators: parking_lot::Mutex<FeedValidators>,
 }
 
 impl HtmlSource {
@@ -229,8 +238,7 @@ impl HtmlSource {
             name,
             url,
             default_proto,
-            etag: parking_lot::Mutex::new(None),
-            last_modified: parking_lot::Mutex::new(None),
+            validators: parking_lot::Mutex::default(),
         }
     }
     pub fn extract(source: &str, html: &str, default_proto: FreeProto) -> Vec<RawNode> {
@@ -366,15 +374,11 @@ impl Source for HtmlSource {
         self.name
     }
 
-    async fn fetch(&self, client: &reqwest::Client) -> Result<FetchOutcome, String> {
-        match conditional_get(client, &self.url, &self.etag, &self.last_modified).await? {
-            Some(body) => Ok(FetchOutcome::nodes(Self::extract(
-                self.name,
-                &body,
-                self.default_proto,
-            ))),
-            None => Ok(FetchOutcome::not_modified()),
-        }
+    async fn fetch(&self, client: &SourceHttpClient) -> Result<FetchOutcome, String> {
+        conditional_get(client, &self.url, &self.validators, |body| {
+            Self::extract(self.name, body, self.default_proto)
+        })
+        .await
     }
 }
 
@@ -382,7 +386,7 @@ impl Source for HtmlSource {
 pub struct UriSource {
     pub name: &'static str,
     pub url: String,
-    etag: parking_lot::Mutex<Option<String>>,
+    validators: parking_lot::Mutex<FeedValidators>,
 }
 
 impl UriSource {
@@ -390,7 +394,7 @@ impl UriSource {
         Self {
             name,
             url,
-            etag: parking_lot::Mutex::new(None),
+            validators: parking_lot::Mutex::default(),
         }
     }
 
@@ -443,29 +447,11 @@ impl Source for UriSource {
         self.name
     }
 
-    async fn fetch(&self, client: &reqwest::Client) -> Result<FetchOutcome, String> {
-        super::ensure_safe_source_url(&self.url).await?;
-        let mut request = client.get(&self.url);
-        if let Some(etag) = self.etag.lock().clone() {
-            request = request.header("If-None-Match", etag);
-        }
-        let response = request
-            .send()
-            .await
-            .map_err(|_| "source request failed".to_string())?;
-        if response.status() == reqwest::StatusCode::NOT_MODIFIED {
-            return Ok(FetchOutcome::not_modified());
-        }
-        let etag = response
-            .headers()
-            .get("etag")
-            .and_then(|value| value.to_str().ok())
-            .map(str::to_owned);
-        let body = read_source_body(response).await?;
-        if let Some(etag) = etag {
-            *self.etag.lock() = Some(etag);
-        }
-        Ok(FetchOutcome::nodes(Self::parse(self.name, &body)))
+    async fn fetch(&self, client: &SourceHttpClient) -> Result<FetchOutcome, String> {
+        conditional_get(client, &self.url, &self.validators, |body| {
+            Self::parse(self.name, body)
+        })
+        .await
     }
 }
 
@@ -477,7 +463,7 @@ pub struct GitHubSource {
     pub name: &'static str,
     pub url: String,
     pub default_proto: FreeProto,
-    etag: parking_lot::Mutex<Option<String>>,
+    validators: parking_lot::Mutex<FeedValidators>,
     snapshot: parking_lot::Mutex<Vec<RawNode>>,
 }
 
@@ -487,7 +473,7 @@ impl GitHubSource {
             name,
             url,
             default_proto,
-            etag: parking_lot::Mutex::new(None),
+            validators: parking_lot::Mutex::default(),
             snapshot: parking_lot::Mutex::new(Vec::new()),
         }
     }
@@ -577,39 +563,20 @@ impl Source for GitHubSource {
         self.name
     }
 
-    async fn fetch(&self, client: &reqwest::Client) -> Result<FetchOutcome, String> {
-        super::ensure_safe_source_url(&self.url).await?;
-        let mut req = client.get(&self.url);
-        if let Some(etag) = self.etag.lock().clone() {
-            req = req.header("If-None-Match", etag);
-        }
-        let resp = req
-            .send()
-            .await
-            .map_err(|error| format!("source request failed: {}", error.without_url()))?;
-        if resp.status() == reqwest::StatusCode::NOT_MODIFIED {
+    async fn fetch(&self, client: &SourceHttpClient) -> Result<FetchOutcome, String> {
+        let outcome = conditional_get(client, &self.url, &self.validators, |body| {
+            Self::parse_with(self.name, body, self.default_proto)
+        })
+        .await?;
+        if outcome.not_modified {
             return Ok(FetchOutcome::not_modified_with_snapshot(
                 self.snapshot.lock().clone(),
             ));
         }
-        let etag = resp
-            .headers()
-            .get("etag")
-            .and_then(|header| header.to_str().ok())
-            .map(str::to_owned);
-        let body = read_source_body(resp).await?;
-        let nodes = Self::parse_with(self.name, &body, self.default_proto);
-        if nodes.is_empty() && !body.trim().is_empty() {
-            return Err(format!(
-                "source {} produced no parseable proxy rows",
-                self.name
-            ));
+        if !outcome.nodes.is_empty() {
+            *self.snapshot.lock() = outcome.nodes.clone();
         }
-        if let Some(etag) = etag {
-            *self.etag.lock() = Some(etag);
-        }
-        *self.snapshot.lock() = nodes.clone();
-        Ok(FetchOutcome::nodes(nodes))
+        Ok(outcome)
     }
 }
 
@@ -622,7 +589,7 @@ impl Source for GitHubSource {
 pub async fn fetch_all(
     sources: &[Box<dyn Source>],
     guards: &mut [SourceGuard],
-    client: &reqwest::Client,
+    client: &SourceHttpClient,
     tick: u64,
     fetch_timeout: Duration,
     metrics: Option<&crate::metrics::MetricsRegistry>,

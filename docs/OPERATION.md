@@ -192,11 +192,17 @@ $env:REDIS_URL = "redis://127.0.0.1:6379/"
 | Stream 堆积 | `XLEN stream:proxy:telemetry` | 持续增长=CB 消费组 lag，查 `XINFO GROUPS`；R2-5 起 XADD 带 MAXLEN ~10 万（消费组全挂时老数据先丢，XLEN 封顶）；sink 启动清幽灵消费者，毒丸/重复即时 ack 不进仓 |
 | 后台并发 | 网关日志 `[Prober]/[Prewarmer]/[Sweep]/[Arbitrage]` | R2-7 起三 60s ticker 启动错峰（`staggered start` 行对齐验证）；prober 20 并发 + Client 闲置 10min 淘汰；prewarmer 建链/握手探测 100 并发封顶（http 建链＋socks greeting，P2-6 起），`tickets`==探测节点数（票据环已删） |
 | 配置覆盖 | 启动环境变量 | R2-8 起 `REDIS_URL/CLICKHOUSE_URL(_USER/_PASSWORD/_DB)/GATEWAY_ADDR/METRICS_ADDR/*_INTERVAL_SECS` 全 env 化（缺省沿用 code 常量，compose 有示例）；步骤 52 增 `ADMIN_ADDR/ADMIN_API_KEY/NODES_FILE`（详见 §2.1）；后台 CB/sink/arbitrage/free_pool 由 supervisor 托管（panic/退出即 backoff 重启，`supervisor_restarts_total{worker}` 计数）；数据面日志 5xx 全量、其余 1/1000（`gateway_logs_sampled_total` 可观测）；`/metrics` 读超时 5s + 并发 64 封顶 |
-| 免费线水位 | `free_pool_nodes_total` / `free_pool_registry_entries` / `free_pool_positive_weight_nodes` | 默认关闭（`FREE_ENABLED=1` 开）；31 个显式 opt-in catalog feeds 经 HTTPS text/URI adapters，新增候选通过 `FREE_SOURCE_IDS` 选择且默认关闭；`free_pool_nodes_total` 保持兼容，表示通过 Registry 过滤并发布数；registry 原始条目和正权重发布节点由独立 gauge 显示；正权重不是按协议/国家/目标或动态健康筛选后的请求级保证 |
+| 免费线水位 | `free_pool_nodes_total` / `free_pool_registry_entries` / `free_pool_positive_weight_nodes` | 默认关闭（`FREE_ENABLED=1` 开）；32 个显式 opt-in catalog feeds 经 HTTPS text/URI adapters，新增候选通过 `FREE_SOURCE_IDS` 选择且默认关闭；`free_pool_nodes_total` 保持兼容，表示通过 Registry 过滤并发布数；registry 原始条目和正权重发布节点由独立 gauge 显示；正权重不是按协议/国家/目标或动态健康筛选后的请求级保证 |
 | 免费线来源新鲜度 | `free_pool_source_refresh_state{source,result}` / Admin `/freepool/sources` | `result` 为有限状态；`last_confirmed_at` 包括 304，`last_updated_at` 仅表示内容变化；错误保留有界 last-good 快照，过期后不再参与验证；调度按来源刷新，节点复检仍按 `FREE_FETCH_INTERVAL_SECS` 全局周期 |
 | 免费线健康 | `free_pool_source_yield_total` / `free_pool_anonymity_total` | yield 只在来源返回新快照时累计，不因缓存快照重复计数；transparent 占比突增=来源质量恶化；来源使用稳定 ID，304 保留上次成功快照 |
 | SOCKS 桥 | `free_pool_nodes_by_proto{proto}` / 日志`[SocksBridge]` | P2 起仅显式 `X-Proxy-Proto: socks5/socks4` 请求走桥；默认流量永不命中 socks（router 默认隔离＋peer 守卫＋粘滞 proto 复核三保险）；body 超 `SOCKS_MAX_BODY_BYTES`（默认 10MB）按失败计＋warn＋换节点重试 |
 
+
+#### FreePool 来源出站策略
+
+来源下载默认只允许 HTTPS 443。`FREE_SOURCE_EXTRA_PORTS` 可配置逗号分隔的额外 HTTPS 端口，`FREE_SOURCE_DENY_CIDRS` 可配置额外禁止访问的 IPv4 CIDR。需要重启网关应用策略。无效配置会停用 FreePool 采集并记录错误。生产网络层还应按部署实际网段阻断内部服务与云元数据，并验证这些规则的覆盖范围。
+
+IPLocate 混合 URI 来源 `iplocate-all-uri` 默认关闭。离线配对分析的输入格式和验收口径见 [FreePool 出站策略与评估](research/FREEPOOL-EGRESS-AND-EVALUATION.md)。
 
 #### 网关在 Windows 上的生命周期限制（OPT-R14 B，P0）
 

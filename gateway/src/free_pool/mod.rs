@@ -110,7 +110,7 @@ impl FetchOutcome {
 #[async_trait::async_trait]
 pub trait Source: Send + Sync {
     fn name(&self) -> &'static str;
-    async fn fetch(&self, client: &reqwest::Client) -> Result<FetchOutcome, String>;
+    async fn fetch(&self, client: &SourceHttpClient) -> Result<FetchOutcome, String>;
 }
 
 /// Read a successful response with a hard cap on decoded bytes.
@@ -146,44 +146,48 @@ async fn read_source_body(resp: reqwest::Response) -> Result<String, String> {
         .map_err(|_| "source response is not UTF-8".to_string())
 }
 
-/// 条件 GET（R3-5 礼貌轮询共享件；GitHubSource 自有实现不动，存量冻结）。
-/// 发 `If-None-Match`／`If-Modified-Since`（有缓存才带）；304→`Ok(None)`
-/// （调用方包 `not_modified`，SourceGuard 不计数）；200→更新缓存并 `Ok(Some(body))`。
+/// Commit validators only for a representation that can replace the snapshot.
 async fn conditional_get(
-    client: &reqwest::Client,
+    client: &SourceHttpClient,
     url: &str,
-    etag: &parking_lot::Mutex<Option<String>>,
-    last_modified: &parking_lot::Mutex<Option<String>>,
-) -> Result<Option<String>, String> {
-    let mut req = client.get(url);
-    ensure_safe_source_url(url).await?;
-    if let Some(e) = etag.lock().clone() {
-        req = req.header("If-None-Match", e);
+    validators: &parking_lot::Mutex<FeedValidators>,
+    parse: impl FnOnce(&str) -> Vec<RawNode>,
+) -> Result<FetchOutcome, String> {
+    use reqwest::header::{ETAG, IF_MODIFIED_SINCE, IF_NONE_MATCH, LAST_MODIFIED};
+    let mut request = client.get(url)?;
+    let previous = validators.lock().clone();
+    if let Some(value) = &previous.etag {
+        request = request.header(IF_NONE_MATCH, value);
     }
-    if let Some(m) = last_modified.lock().clone() {
-        req = req.header("If-Modified-Since", m);
+    if let Some(value) = &previous.last_modified {
+        request = request.header(IF_MODIFIED_SINCE, value);
     }
-    let response = req
-        .send()
-        .await
-        .map_err(|error| format!("source request failed: {}", error.without_url()))?;
+    let response = request.send().await.map_err(source_http::request_error)?;
     if response.status() == reqwest::StatusCode::NOT_MODIFIED {
-        return Ok(None);
+        if previous.etag.is_none() && previous.last_modified.is_none() {
+            return Err("source returned 304 without a conditional request".into());
+        }
+        return Ok(FetchOutcome::not_modified());
     }
-    let new_etag = response
-        .headers()
-        .get("etag")
-        .and_then(|value| value.to_str().ok())
-        .map(str::to_owned);
-    let new_modified = response
-        .headers()
-        .get("last-modified")
-        .and_then(|value| value.to_str().ok())
-        .map(str::to_owned);
+    let next = FeedValidators {
+        etag: response.headers().get(ETAG).cloned(),
+        last_modified: response.headers().get(LAST_MODIFIED).cloned(),
+    };
     let body = read_source_body(response).await?;
-    *etag.lock() = new_etag;
-    *last_modified.lock() = new_modified;
-    Ok(Some(body))
+    let nodes = parse(&body);
+    // An empty or invalid body must not lend its validators to the old snapshot.
+    *validators.lock() = if nodes.is_empty() {
+        FeedValidators::default()
+    } else {
+        next
+    };
+    Ok(FetchOutcome::nodes(nodes))
+}
+
+#[derive(Clone, Default)]
+struct FeedValidators {
+    etag: Option<reqwest::header::HeaderValue>,
+    last_modified: Option<reqwest::header::HeaderValue>,
 }
 
 /// JSON API 源（默认 Geonode；URL env 可配，见 Task 12）。
@@ -248,6 +252,8 @@ mod catalog;
 mod merge;
 mod registry;
 mod schedule;
+mod source_http;
+pub(crate) use source_http::SourceHttpClient;
 mod sources;
 mod verify;
 mod worker;
@@ -290,48 +296,6 @@ pub use worker::{
     FreePoolConfig, FreePoolWorker, DEFAULT_API_URL, DEFAULT_FULL_CHECK_BASE, DEFAULT_GITHUB_URL,
     DEFAULT_HTML_URL, DEFAULT_URI_URL,
 };
-
-/// Validate a source endpoint before opening a request.  Literal private and
-/// loopback addresses are rejected; hostnames are resolved and must expose a
-/// routable IPv4 address.  Redirects are separately disabled on the shared
-/// client, so a public feed cannot pivot the fetch into an internal target.
-pub(super) async fn ensure_safe_source_url(url: &str) -> Result<(), String> {
-    let parsed = reqwest::Url::parse(url).map_err(|_| "invalid source URL".to_string())?;
-    let host = parsed
-        .host_str()
-        .ok_or_else(|| "source URL has no host".to_string())?;
-    if parsed.scheme() != "https" && !(cfg!(test) && host == "127.0.0.1") {
-        return Err("source URL must use HTTPS".to_string());
-    }
-    let port = parsed.port_or_known_default().unwrap_or(443);
-    if cfg!(test) && host == "127.0.0.1" {
-        return Ok(());
-    }
-    if host.parse::<std::net::Ipv4Addr>().is_ok() {
-        return if is_routable_ip(host) {
-            Ok(())
-        } else {
-            Err("source URL targets a non-public address".to_string())
-        };
-    }
-    let resolved = tokio::net::lookup_host((host, port))
-        .await
-        .map_err(|_| "source host could not be resolved".to_string())?;
-    let mut saw_public_ipv4 = false;
-    for address in resolved {
-        match address.ip() {
-            std::net::IpAddr::V4(ip) if is_routable_ip(&ip.to_string()) => {
-                saw_public_ipv4 = true;
-            }
-            std::net::IpAddr::V4(_) | std::net::IpAddr::V6(_) => {}
-        }
-    }
-    if saw_public_ipv4 {
-        Ok(())
-    } else {
-        Err("source host has no routable IPv4 address".to_string())
-    }
-}
 
 pub fn shared_client() -> reqwest::Client {
     reqwest::Client::builder()

@@ -144,7 +144,14 @@ fn build_source_runtimes(
             endpoint,
             SourceKind::Json,
             ProtocolHint::Http,
-            Arc::new(ApiSource::new(name, endpoint.clone()).with_pages(config.api_pages)),
+            Arc::new(
+                ApiSource::new(name, endpoint.clone())
+                    .with_pages(config.api_pages)
+                    .with_first_page_limit(intake_cap_limit(
+                        config.max_nodes,
+                        config.intake_factor,
+                    )),
+            ),
             5000u16.saturating_sub(index.min(u16::MAX as usize) as u16),
             config.fetch_interval,
             intake_cap_limit(config.max_nodes, config.intake_factor),
@@ -611,6 +618,7 @@ impl FreePoolWorker {
     pub async fn run(
         mut self,
         client: reqwest::Client,
+        source_client: SourceHttpClient,
         mut stop: tokio::sync::watch::Receiver<bool>,
     ) {
         let runtimes = std::mem::take(&mut self.runtimes);
@@ -619,24 +627,8 @@ impl FreePoolWorker {
         let fetch_slots = tokio::sync::Semaphore::new(MAX_FEED_FETCHES);
         let (ready_tx, mut ready_rx) = tokio::sync::mpsc::unbounded_channel();
         let refreshes = futures::future::join_all(runtimes.iter().map(|runtime| {
-            let mut runner = FeedRunner::new(runtime, &client, &metrics, &fetch_slots, &config);
-            let ready = ready_tx.clone();
-            let mut source_stop = stop.clone();
-            async move {
-                let mut deadline = runner.first_refresh(ready).await;
-                loop {
-                    if *source_stop.borrow() {
-                        break;
-                    }
-                    tokio::select! {
-                        biased;
-                        _ = source_stop.changed() => break,
-                        _ = tokio::time::sleep_until(deadline) => {
-                            deadline = runner.refresh().await;
-                        }
-                    }
-                }
-            }
+            FeedRunner::new(runtime, &source_client, &metrics, &fetch_slots, &config)
+                .run(ready_tx.clone(), stop.clone())
         }));
         drop(ready_tx);
         let verification = async {
