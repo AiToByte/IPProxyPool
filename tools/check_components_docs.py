@@ -168,47 +168,18 @@ def source_modules() -> list[str]:
     return sorted(names)
 
 
-def module_stem(module: str) -> str:
-    """模块名 → 其目录名：`router.rs` → `router`，`free_pool/mod.rs` → `free_pool`。
-
-    两种目录模块写法的父模块文件名不同（`router.rs` / `mod.rs`），但**目录名
-    恒等于模块名**。所有"拼子模块路径"的地方都必须走这个函数——
-    早期直接用 `Path(module).stem`，对 `free_pool/mod.rs` 会得到 `mod`，
-    于是报出 `gateway/src/mod/verify.rs 存在但表里没有` 这种**假红**。
-    """
-    if module.endswith("/mod.rs"):
-        return Path(module).parent.name
-    return Path(module).stem
-
-
-def module_dir(module: str) -> Path | None:
-    """该模块的子模块目录（`router.rs` → `router/`），不存在则 `None`。
-
-    Rust 的模块系统允许 `foo.rs` 与 `foo/` 并存：`foo.rs` 是父模块，
-    `foo/*.rs` 是它的子模块。本仓的 `router` 正是这种结构（OPT-R18 P2-1
-    把 3564 行的 `router.rs` 拆成 5 个职责子模块 + 2 个测试文件）。
-    """
-    if module.endswith("/mod.rs"):
-        d = SRC / Path(module).parent.name
-        return d if d.is_dir() else None
-    d = SRC / Path(module).stem
-    return d if d.is_dir() else None
+def submodule_files(module: str) -> list[Path]:
+    """递归列出子模块，包括 `app/workers/mod.rs` 等嵌套目录的入口。"""
+    parent = SRC / module
+    directory = parent.parent if parent.name == "mod.rs" else parent.with_suffix("")
+    # 只排除当前顶层模块的入口；嵌套 mod.rs 仍是需要登记的子模块。
+    return sorted(p for p in directory.rglob("*.rs") if p.is_file() and p != parent)
 
 
 def module_files(module: str) -> list[Path]:
-    """该模块的**全部**源文件：父文件 + 子模块目录下所有 `.rs`。"""
-    files: list[Path] = []
-    if module.endswith("/mod.rs"):
-        # 目录模块：`free_pool/mod.rs` 是父文件，其余 `.rs` 是子模块。
-        d = SRC / Path(module).parent.name
-        return sorted(d.glob("*.rs")) if d.is_dir() else []
-    f = SRC / module
-    if f.is_file():
-        files.append(f)
-    d = module_dir(module)
-    if d is not None:
-        files.extend(sorted(d.glob("*.rs")))
-    return files
+    """列出父文件及全部子模块，供测试计数和 API 校验共用。"""
+    parent = SRC / module
+    return [parent, *submodule_files(module)] if parent.is_file() else []
 
 
 def count_tests(module: str) -> int:
@@ -430,20 +401,22 @@ def check(
 
     # ---- D. 关键 API 必须是真实标识符 ----
     for m in sorted(src_set):
-        if m not in doc["zh"]:
-            continue
-        cell = (api_override or {}).get(m) or doc["zh"][m].get("关键 API", "")
-        tokens = api_tokens(cell)
-        if not tokens:
-            problems.append(f"[D] `{m}` 的「关键 API」为空——这一列对读者无信息量")
-            continue
-        body = module_source(m) if (SRC / m).is_file() else ""
-        for tok in tokens:
-            if not re.search(rf"\b{re.escape(tok)}\b", body):
-                problems.append(
-                    f"[D] `{m}` 声称关键 API 含 `{tok}`，但该标识符在文件里不存在"
-                    "（读者会搜不到，进而怀疑整份文档）"
-                )
+        body = module_source(m)
+        for key, column in (("zh", "关键 API"), ("en", "Key APIs")):
+            if m not in doc[key]:
+                continue
+            cell = doc[key][m].get(column, "")
+            if key == "zh" and api_override and m in api_override:
+                cell = api_override[m]
+            tokens = api_tokens(cell)
+            if not tokens:
+                problems.append(f"[D] `{m}` 的 {column} 列为空")
+                continue
+            for tok in tokens:
+                if not re.search(rf"\b{re.escape(tok)}\b", body):
+                    problems.append(
+                        f"[D] `{m}` 的 {column} 含 `{tok}`，但源码中不存在该标识符"
+                    )
 
     # ---- E. 结构文档引用的 .rs 必须存在（防模块改名/删除后留下死引用）----
     # 校验范围 = `gateway/src/` 下**全部** `.rs` 的相对路径（含子模块），
@@ -466,18 +439,10 @@ def check(
     # 子模块改名/删除后文档会继续宣称它存在——正是本门要拦的那类失真。
     for key, label in (("sub_zh", "中文子模块表"), ("sub_en", "英文子模块表")):
         documented = set(doc[key])
-        # 排除 `mod.rs`：它是**父模块自身**，不是子模块。
-        #
-        # 这条排除是 `free_pool` 改成目录模块后才暴露的：`router` 用的是
-        # `router.rs` + `router/`，目录里没有 `mod.rs`，故早期实现直接
-        # glob 整个目录也没出问题；而 `free_pool` 用的是 `free_pool/mod.rs`，
-        # 于是 `mod.rs` 被误当成子模块，报「`free_pool/mod.rs` 存在但子模块表
-        # 里没有它」——**门禁自己产生了假红**。假红比没有门更糟（会被学会忽略）。
         actual = {
-            f"{module_stem(m)}/{p.name}"
+            path.relative_to(SRC).as_posix()
             for m in source_modules()
-            for p in (module_dir(m).glob("*.rs") if module_dir(m) else [])
-            if p.name != "mod.rs"
+            for path in submodule_files(m)
         }
         if not documented and not actual:
             continue  # 没有子模块的模块不需要这张表
@@ -496,8 +461,9 @@ def check(
                 f"[F] {label}写了 `{m}`，但磁盘上没有该文件（幽灵子模块）"
             )
         # 关键 API 必须在该子模块文件里真实出现。
+        api_column = "关键 API" if key == "sub_zh" else "Key APIs"
         for m in sorted(documented & actual):
-            cell = doc[key][m].get("关键 API", "").strip()
+            cell = doc[key][m].get(api_column, "").strip()
             if not cell or cell == "—":
                 continue
             body = (SRC / m).read_text(encoding="utf-8")
@@ -616,6 +582,14 @@ def main() -> int:
             check(text, api_override={"router.rs": "select_node_excluding/no_such_api_xyz"}),
         )
     )
+    english_tampered = _deep_copy_doc(parse_doc(text))
+    missing_english_api = "missing_component_api_xyz"
+    english_tampered["en"]["app/mod.rs"]["Key APIs"] = missing_english_api
+    english_problems = check(text, doc_override=english_tampered)
+    probes.append((
+        "编造英文 API",
+        [p for p in english_problems if p.startswith("[D]") and missing_english_api in p],
+    ))
 
     # ④ 子模块表漏登记（模拟"父模块拆了子模块但文档没写"）
     sub_tampered = _deep_copy_doc(parse_doc(text))
@@ -633,6 +607,16 @@ def main() -> int:
     }
     probes.append(("幽灵子模块", check(text, doc_override=ghost_tampered)))
 
+    # 嵌套模块入口也必须在两个语言的表中登记。
+    nested = "app/workers/mod.rs"
+    nested_tampered = _deep_copy_doc(parse_doc(text))
+    nested_tampered["sub_en"].pop(nested, None)
+    nested_problems = check(text, doc_override=nested_tampered)
+    probes.append((
+        "漏登记嵌套模块",
+        [p for p in nested_problems if p.startswith("[F]") and nested in p],
+    ))
+
     green = [name for name, problems in probes if not problems]
     if green:
         print(
@@ -642,8 +626,8 @@ def main() -> int:
         )
         return 1
     print(
-        "[check-components-docs] self-test OK: 漏登记模块 / 篡改单测数 / 编造 API / "
-        "漏登记子模块 / 幽灵子模块 五处注入全部正确判红。"
+        "[check-components-docs] self-test OK: 漏登记模块 / 篡改单测数 / 编造中英文 API / "
+        "漏登记子模块 / 幽灵子模块 / 漏登记嵌套模块全部正确判红。"
     )
     return 0
 

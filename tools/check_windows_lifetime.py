@@ -40,24 +40,27 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-MAIN_RS = REPO / "gateway" / "src" / "main.rs"
+APP_SRC = REPO / "gateway" / "src" / "app"
+CONFIG_RS = APP_SRC / "config.rs"
+LISTENERS_RS = APP_SRC / "listeners.rs"
 OPERATION = REPO / "docs" / "OPERATION.md"
 
 
 def main() -> int:
     failures: list[str] = []
 
-    for p in (MAIN_RS, OPERATION):
+    for p in (CONFIG_RS, LISTENERS_RS, OPERATION):
         if not p.is_file():
             print(f"[check-windows-lifetime] ERROR: 缺文件 {p}", file=sys.stderr)
             return 1
 
-    src = MAIN_RS.read_text(encoding="utf-8")
+    src = CONFIG_RS.read_text(encoding="utf-8")
+    listeners = LISTENERS_RS.read_text(encoding="utf-8")
     doc = OPERATION.read_text(encoding="utf-8")
 
     # 1) 函数仍在且是平台感知
     if "fn default_grace_secs" not in src:
-        failures.append("  main.rs 缺 default_grace_secs —— 平台感知默认值被删掉了？")
+        failures.append("  app/config.rs 缺 default_grace_secs —— 平台感知默认值被删掉了？")
     else:
         body = src[src.index("fn default_grace_secs"):][:900]
         if "is_windows" not in body:
@@ -77,25 +80,15 @@ def main() -> int:
             if val == 0:
                 failures.append("  Windows 分支不得为 0（会立即退出，比现状更糟）")
 
-    # 2) 生产赋值处必须真的用了它。
-    #
-    # 【自洞记录】首版在**全文**搜 `default_grace_secs(cfg!(windows))`，结果匹配到了
-    # **测试里**的同形调用 —— 于是把生产调用点改成硬编码 300，本门仍然绿。
-    # 修法：切掉 `#[cfg(test)]` 之后的测试模块，只看**生产**部分，并且只认
-    # 「给 `conf.grace_period_seconds` 赋值的那段表达式」里出现了该函数。
-    # 【自洞记录之二】分界符不能用 `#[cfg(test)]` —— `main.rs` 里**单个函数**的
-    # `#[cfg(test)]`（位于文件前部 1KB 处）早于 grace 赋值点（38KB 处），
-    # 用它切"生产段"会把真正的生产代码整段切掉，导致本门**正向就误判红**。
-    # 正确分界是测试**模块**声明 `mod tests`。
-    prod = src.split("mod tests")[0]
-    if not re.search(r"default_grace_secs\(\s*cfg!\(\s*windows\s*\)\s*\)", prod):
-        failures.append(
-            "  生产段（`mod tests` 之前）未出现 default_grace_secs(cfg!(windows)) —— "
-            "grace 默认值可能已被改回硬编码 300。"
-            "**只扫生产段**：测试里有同形调用，扫全文会被它掩盖（这正是首版的洞）"
-        )
-    if not re.search(r"conf\.grace_period_seconds\s*=\s*Some\(", prod):
-        failures.append("  生产段找不到 `conf.grace_period_seconds = Some(..)` 赋值处（格式变了？）")
+    # Check the configuration of the production listener and its fallback.
+    prod = listeners.split("mod tests")[0]
+    pattern = (
+        r"let grace_default = default_grace_secs\(\s*cfg!\(\s*windows\s*\)\s*\);"
+        r"\s*let grace_secs: u64 = .*?\.unwrap_or\(grace_default\);"
+        r"\s*conf\.grace_period_seconds\s*=\s*Some\(grace_secs\);"
+    )
+    if not re.search(pattern, prod, re.DOTALL):
+        failures.append("  app/listeners.rs 必须将平台默认 grace 应用于 Pingora 配置。")
 
     # 3) 文档口径
     #

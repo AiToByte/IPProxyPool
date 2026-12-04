@@ -14,56 +14,79 @@
 | 编译器 | `rustc 1.99.1 (58cf8f9c3 2026-10-13)` / MSVC `x86_64-pc-windows-msvc` |
 | 命令 | `cargo llvm-cov --locked --summary-only --json` |
 | 判定指标 | **行覆盖率**（regions/functions 受泛型单态化与内联决策影响，噪声大得多） |
-| 总体行覆盖率 | **74.15%**（10800 行中 8008 行被覆盖） |
-| 总体 region 覆盖率 | 75.29%（17259 中 12995 被覆盖） |
-| 总体函数覆盖率 | 76.93%（1231 中 947 被覆盖） |
+| 总体行覆盖率 | **77.90%**（16437 行中 12804 行被覆盖） |
+| 总体 region 覆盖率 | 77.97%（24810 中 19345 被覆盖） |
+| 总体函数覆盖率 | 80.88%（1684 中 1362 被覆盖） |
 | 回退容差 | **1.0 个百分点**（见 §3） |
 
 ## 2. 逐模块覆盖率（按行覆盖率升序：最需要关注的在前）
 
 | 模块 | 行覆盖率 | region 覆盖率 | 函数覆盖率 |
 |------|---------|-------------|-----------|
-| `gateway/hooks.rs` | 0.00% | 0.00% | 0.00% |
-| `gateway/socks.rs` | 5.85% | 3.54% | 11.11% |
-| `admin/handlers_ops.rs` | 10.14% | 9.23% | 14.29% |
-| `free_pool/worker.rs` | 13.60% | 14.21% | 9.09% |
-| `main.rs` | 32.60% | 32.18% | 58.51% |
-| `ch_sink.rs` | 49.20% | 53.88% | 50.00% |
-| `admin/handlers_tenant.rs` | 49.33% | 52.31% | 70.00% |
+| `app/bootstrap.rs` | 0.00% | 0.00% | 0.00% |
+| `app/lifecycle.rs` | 0.00% | 0.00% | 0.00% |
+| `app/listeners.rs` | 0.00% | 0.00% | 0.00% |
+| `app/routing.rs` | 0.00% | 0.00% | 0.00% |
+| `app/tenants.rs` | 0.00% | 0.00% | 0.00% |
+| `app/workers/health.rs` | 0.00% | 0.00% | 0.00% |
+| `app/workers/maintenance.rs` | 0.00% | 0.00% | 0.00% |
+| `app/workers/probe.rs` | 0.00% | 0.00% | 0.00% |
+| `app/workers/redis.rs` | 0.00% | 0.00% | 0.00% |
+| `app/workers/supply.rs` | 0.00% | 0.00% | 0.00% |
+| `app/workers/sweep.rs` | 0.00% | 0.00% | 0.00% |
+| `app/workers/warehouse.rs` | 0.00% | 0.00% | 0.00% |
+| `gateway/socks.rs` | 5.62% | 3.35% | 11.11% |
+| `free_pool/worker.rs` | 10.63% | 11.80% | 10.34% |
+| `admin/handlers_ops.rs` | 31.11% | 31.40% | 33.33% |
+| `ch_sink.rs` | 36.28% | 38.04% | 40.91% |
+| `test_allocs.rs` | 45.45% | 53.33% | 80.00% |
+| `main.rs` | 47.62% | 40.00% | 25.00% |
 | `telemetry.rs` | 53.70% | 51.37% | 59.09% |
+| `gateway/hooks.rs` | 53.95% | 61.86% | 62.96% |
 | `circuit_breaker.rs` | 55.53% | 55.77% | 70.59% |
 | `analytics.rs` | 58.26% | 59.09% | 50.00% |
-| `metrics/record.rs` | 62.72% | 65.97% | 75.36% |
-| `gateway/policy.rs` | 75.00% | 82.76% | 71.43% |
-| `vendor_arbitrage.rs` | 81.82% | 81.73% | 70.97% |
+| `startup_config.rs` | 73.20% | 72.91% | 82.61% |
+| `admin/handlers_tenant.rs` | 75.29% | 83.95% | 91.67% |
+| `app/workers/supervisor.rs` | 78.12% | 73.68% | 66.67% |
+| `free_pool/source_http.rs` | 79.17% | 74.58% | 80.00% |
+| `free_pool/schedule.rs` | 79.78% | 79.48% | 76.19% |
+| `vendor_arbitrage.rs` | 81.51% | 81.73% | 70.97% |
 | `admin/dto.rs` | 82.05% | 82.50% | 75.00% |
 | `admin/handlers_node.rs` | 82.22% | 87.57% | 86.96% |
-| `router/node_mgmt.rs` | 82.35% | 81.70% | 70.00% |
 | `geo.rs` | 82.89% | 79.75% | 83.33% |
+| `tenant.rs` | 83.93% | 85.42% | 89.88% |
 | `bandit.rs` | 84.58% | 88.98% | 93.02% |
-| `admin/mw.rs` | 87.50% | 85.37% | 69.23% |
 | `node_registry.rs` | 87.92% | 90.09% | 86.59% |
-| `gateway/mod.rs` | 88.31% | 88.29% | 87.50% |
+| `free_pool/merge.rs` | 88.76% | 92.48% | 100.00% |
 | `socks_bridge.rs` | 88.94% | 89.43% | 86.54% |
 | `prober.rs` | 89.81% | 91.22% | 92.31% |
-| `free_pool/sources.rs` | 90.00% | 91.34% | 88.37% |
-| `tenant.rs` | 91.78% | 91.93% | 90.53% |
-| `free_pool/mod.rs` | 92.39% | 88.19% | 76.92% |
-| `gateway/bandit.rs` | 93.20% | 94.33% | 86.36% |
+| `app/config.rs` | 90.67% | 92.37% | 95.24% |
+| `metrics/record.rs` | 90.93% | 90.17% | 90.59% |
+| `free_pool/sources.rs` | 92.18% | 92.59% | 93.22% |
+| `gateway/bandit.rs` | 93.33% | 94.42% | 86.36% |
 | `socks_handshake.rs` | 93.82% | 94.30% | 78.57% |
-| `redis_shard.rs` | 94.12% | 96.39% | 100.00% |
+| `router/node_mgmt.rs` | 93.97% | 92.68% | 77.14% |
 | `router/health.rs` | 94.12% | 94.50% | 90.91% |
 | `pool.rs` | 94.28% | 95.18% | 88.57% |
-| `free_pool/verify.rs` | 94.39% | 91.81% | 100.00% |
+| `free_pool/verify.rs` | 94.71% | 91.23% | 100.00% |
+| `free_pool/registry.rs` | 94.92% | 94.12% | 95.45% |
+| `free_pool/mod.rs` | 95.31% | 90.73% | 88.24% |
 | `router/quarantine.rs` | 95.51% | 95.07% | 93.75% |
-| `free_pool/registry.rs` | 95.96% | 94.64% | 95.24% |
-| `router.rs` | 96.30% | 92.37% | 100.00% |
-| `metrics/mod.rs` | 96.49% | 96.24% | 92.86% |
-| `metrics/render.rs` | 97.66% | 98.33% | 100.00% |
-| `gateway/upstream.rs` | 97.73% | 98.55% | 100.00% |
+| `connect.rs` | 95.93% | 95.66% | 96.10% |
+| `gateway/mod.rs` | 96.25% | 96.52% | 100.00% |
+| `router.rs` | 96.34% | 92.44% | 100.00% |
+| `shutdown.rs` | 96.34% | 92.59% | 100.00% |
+| `admin/mw.rs` | 96.77% | 96.88% | 100.00% |
+| `metrics/mod.rs` | 96.77% | 96.53% | 92.86% |
+| `redis_shard.rs` | 97.41% | 98.35% | 100.00% |
+| `free_pool/catalog.rs` | 97.47% | 91.43% | 82.35% |
+| `metrics/render.rs` | 97.93% | 98.17% | 97.22% |
 | `router/select.rs` | 97.97% | 96.37% | 96.43% |
+| `health.rs` | 97.98% | 98.17% | 100.00% |
+| `gateway/upstream.rs` | 98.31% | 98.78% | 100.00% |
 | `admin/mod.rs` | 100.00% | 100.00% | 100.00% |
 | `fingerprint.rs` | 100.00% | 100.00% | 100.00% |
+| `gateway/policy.rs` | 100.00% | 100.00% | 100.00% |
 | `janitor.rs` | 100.00% | 100.00% | 100.00% |
 | `model.rs` | 100.00% | 100.00% | 100.00% |
 | `net_connector.rs` | 100.00% | 100.00% | 100.00% |
@@ -97,9 +120,9 @@
 > 数字会随每次测量漂移成「文档骗人」。要数字就看表，这里只讲**为什么**。
 > （与 `docs/COMPONENTS.md` 删掉「行数」列是同一条结论：维护不了的数字不该写。）
 
-- **`main.rs` 排在最前是预期的**——它是装配层（env 接线、supervisor、
-  Pingora 启动），逻辑薄且高度依赖真实进程环境；给它凑单测会写出
-  「断言构造函数返回了构造函数」的假测试。
+- **装配层还要看进程级行为**：`main.rs` 持有运行时，`app/` 负责依赖、监听及后台任务接线。
+  启动回归、真实回环和外部依赖专项与覆盖率各自回答不同问题。
+  拆分前后的同环境测量和待验证项见[网关模块化任务图](../plan/2026-12-04-gateway-modularization.md)。
 - **`telemetry.rs` / `ch_sink.rs` / `analytics.rs` 低是因为依赖真实
   Redis/ClickHouse**——写这份基线时本机这两个服务没有运行，相关路径无法端到端
   覆盖。这是**已知的环境缺口，不是测试缺失**；对应的活流量验证在

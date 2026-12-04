@@ -17,16 +17,19 @@
 
 ## 中文
 
-### 1. 模块表（28 个）
+### 1. 模块表（31 个）
 
 | 模块 | 单测 | 职责 | 关键 API |
 |------|------|------|----------|
-| `main.rs` | 25 | 装配：typed startup preflight、启动环境采集、supervisor/后台 ticker/Pingora 启动/平台感知优雅期、有限 shutdown 编排 | `env_str/env_secs/split_env_list/supervise/clamp_free_ttl/default_grace_secs` |
+| `main.rs` | 0 | 进程入口：持有 Tokio runtime，交接给同步的 Pingora 监听循环 | `main/run_with_background_runtime` |
+| `app/mod.rs` | 0 | 启动装配：前置校验、依赖恢复、后台注册、监听和信号接线 | `setup_gateway` |
+| `startup_tests.rs` | 26 | 进程入口、启动配置、后台监督和关停接线回归 | `background_runtime_stays_alive_during_service_handoff/supervise_until_restart_then_stop` |
+| `test_allocs.rs` | 0 | 仅测试构建使用的进程级分配计数器 | `Counting/ALLOCS` |
 | `gateway/mod.rs` | 45 | 数据面：鉴权/选路/转发/重试/计量/遥测/桥短路；Pingora 回调完成时显式结算，取消时由 context RAII guard 结算 | `SmartProxyGateway/should_reject_missing_api_key/resolve_bandit_context/status_for_auth_error` |
 | `connect.rs` | 28 | 可选标准 HTTP/1.1 CONNECT：authority 解析、鉴权、独立 listener、双向隧道 | `ConnectTarget/parse_connect_authority/ConnectServerApp` |
 | `router.rs` | 73 | 选路：加权/粘滞/隔离/原子替换/套利缩放/主动健康探测闸门 | `RouterEngine/NodeFilter/normalize_domain/ProbeFailureOutcome` |
 | `model.rs` | 0 | 模型：节点/规格/上下文＋tier 归一 | `ProxyNode/canonical_tier/RoutingSpec/ProxyContext/EgressProto` |
-| `free_pool/mod.rs` | 67 | 免费第二线：抓取/两级质检/注册/熔断/合并 | `FreePoolWorker/Source/Verifier/FreeProto/is_routable_ip` |
+| `free_pool/mod.rs` | 85 | 免费第二线：抓取/两级质检/注册/熔断/合并 | `FreePoolWorker/Source/Verifier/FreeProto/is_routable_ip` |
 | `bandit.rs` | 18 | LinUCB d=4 选路＋分档遗忘＋免费风险溢价 | `forget_every_for_tier/cost_weight_for_tier/FREE_RISK_PREMIUM` |
 | `telemetry.rs` | 7 | 遥测：MPSC 批量 XADD＋幂等＋双丢弃计数 | `TelemetryPublisher/TelemetryWorker/TelemetryEvent` |
 | `circuit_breaker.rs` | 13 | 熔断：Stream 消费＋隔离＋目标合法性守卫 | `PassiveCircuitBreaker/parse_delta_message/valid_quarantine_target/quarantine_ttl_for_status` |
@@ -35,7 +38,7 @@
 | `tenant.rs` | 39 | 租户：鉴权/QPS/并发/计费（Free $0） | `TenantManager/price_per_gb/resolve_api_key/is_loopback_listen` |
 | `vendor_arbitrage.rs` | 5 | 套利：付费 80/95＋免费 50/80 分档 | `arbitrage_action/free_pool_action/VendorArbitrageWorker` |
 | `startup_config.rs` | 6 | 启动配置：typed preflight、Admin/Gateway/Metrics/CONNECT/Redis/TenantStore/API key 解析与非 Unicode 错误拒绝、脱敏诊断 | `StartupConfigInput/StartupConfig/parse_startup_config` |
-| `metrics/mod.rs` | 29 | 指标：:9091 exposition，新增 CONNECT admission、字节与隧道寿命指标 | `MetricsRegistry/FreePoolSnapshot/BreakerSnapshot` |
+| `metrics/mod.rs` | 31 | 指标：:9091 exposition，新增 CONNECT admission、字节与隧道寿命指标 | `MetricsRegistry/FreePoolSnapshot/BreakerSnapshot` |
 | `prober.rs` | 7 | 存活探针：双源降级＋Client 池＋闲置淘汰 | `CanaryProber/extract_exit_ip/ProbeResult` |
 | `pool.rs` | 10 | 预热：建链/握手探测＋信号量＋票据 | `ConnectionPrewarmer/WarmStats` |
 | `fingerprint.rs` | 2 | 指纹：Chrome 8 头对齐＋传输选项 | `FingerprintHardener/TCP_WINDOW_BYTES` |
@@ -51,6 +54,28 @@
 | `health.rs` | 17 | 纯存活/就绪决策模型、共享运行时快照及 Redis required/optional 策略：starting/ready/degraded/draining/stopped | `RuntimeHealthState/redis_dependency_facts/evaluate_readiness` |
 
 **单元测试属性计数**：源码 `#[test]`/`#[tokio::test]` 属性计数以组件门禁按模块统计；实际 passed/ignored 数以本轮完整测试结束后更新的 `QUALITY_BASELINE.md` 为准。
+
+### `app` 启动装配子模块
+
+按启动顺序连接领域组件；请求热路径仍由领域组件负责。Admin socket 在依赖连接前预绑定，必需的 Redis 租户状态恢复后才交付服务。
+
+| 子模块 | 职责 | 关键 API |
+| --- | --- | --- |
+| `app/bootstrap.rs` | 按依赖顺序装配服务 | `setup_gateway` |
+| `app/config.rs` | 环境变量读取、默认值与钳位 | `env_secs/default_grace_secs` |
+| `app/lifecycle.rs` | 信号监听与租户关停交接 | `install_signal_watcher` |
+| `app/listeners.rs` | 注册 HTTP、可选 CONNECT 和预绑定 Admin 服务 | `new_server/register_http/register_connect/serve_admin` |
+| `app/routing.rs` | 恢复节点目录并装配路由引擎 | `load_routing` |
+| `app/tenants.rs` | 恢复租户状态并交付刷盘控制权 | `restore_tenants` |
+| `app/workers/mod.rs` | 后台任务注册入口 | `start_redis/start_prober` |
+| `app/workers/health.rs` | TCP 监听与 Redis 可用性观测 | `monitor_required_listener/monitor_redis_health` |
+| `app/workers/maintenance.rs` | 指标服务和连接预热 | `start_metrics/start_prewarm` |
+| `app/workers/probe.rs` | 主动健康探测与结果回灌 | `start_prober` |
+| `app/workers/redis.rs` | 单次启动遥测消费者，注册熔断与订阅任务 | `start_redis/TelemetryInput` |
+| `app/workers/supervisor.rs` | 可重启任务的退避及协作关停 | `supervise_until` |
+| `app/workers/supply.rs` | 免费供给任务装配 | `start_free_pool` |
+| `app/workers/sweep.rs` | 定期清理与 SOCKS 桥装配 | `start_sweep` |
+| `app/workers/warehouse.rs` | 数仓写入与 SLA 调权装配 | `start_warehouse` |
 
 ### 1.1 `shutdown` 内部测试模块
 
@@ -94,6 +119,10 @@ method）调用方直接 `engine.foo()` 即可，再导出会触发 `unused_impo
 | `free_pool/registry.rs` | 池状态：`Health`（EWMA）＋ `Registry`（TTL/淘汰/失败指纹）＋源站熔断＋多源 round-robin intake 配额 | `Registry/Health/SourceGuard/cap_intake/intake_cap_limit/baseline_bases` |
 | `free_pool/worker.rs` | 驱动层：env 组装、周期抓取→质检→geo 裁决→Router 合并 | `FreePoolWorker/FreePoolConfig/apply_geo_verdict/spawn_full_check` |
 | `free_pool/tests.rs` | 全部单测（原文件后半段迁出） | — |
+| `free_pool/catalog.rs` | 内置候选源、来源标识与启用选择 | `SourceId/SourceCatalog/select_enabled_candidates` |
+| `free_pool/merge.rs` | 跨源去重、来源记录与公平摄入 | `merge_candidates/fair_intake` |
+| `free_pool/schedule.rs` | 按来源刷新、退避与结果记录 | `RefreshSchedule/FeedRunner` |
+| `free_pool/source_http.rs` | 来源下载专用 HTTP 客户端及地址策略 | `SourcePolicy/SourceHttpClient` |
 
 **与 `router` 拆分的两点差异**（都踩过）：
 ① `router` 保留 `router.rs` + `router/` 两处并存；`free_pool` 用 `free_pool/mod.rs`
@@ -110,7 +139,7 @@ method）调用方直接 `engine.foo()` 即可，再导出会触发 `unused_impo
 `gateway` 模块曾 2275 行的单文件，把**四类职责**混在一起：鉴权/分档的纯判定、
 LinUCB 选路上下文、上游 peer 装配、SOCKS 桥转发，外加 40 个单测。现按职责拆为
 父模块 `gateway/mod.rs`（结构体＋追踪 ID＋`parse_routing_spec`＋再导出）＋ 6 个子模块。
-**子模块的测试数已并入上表的 `gateway/mod.rs` 行**；组件职责表目前共 27 行，子模块仍折叠在父模块行中。
+**子模块的测试数已并入上表的 `gateway/mod.rs` 行**；子模块仍折叠在父模块行中。
 
 | 子模块 | 职责 | 关键 API |
 |--------|------|----------|
@@ -124,7 +153,7 @@ LinUCB 选路上下文、上游 peer 装配、SOCKS 桥转发，外加 40 个单
 **为什么 `impl SmartProxyGateway` 分散在 bandit/socks 两处**：Rust 允许同一类型的
 固有 impl 分布在同 crate 的任意模块。这些方法操作的是「选路」与「SOCKS 桥」两件
 不同的事，按职责就近放置比硬塞进 `gateway/mod.rs` 更可读。构造函数不在本模块——
-`SmartProxyGateway` 由 `main.rs` 用结构体字面量装配。
+`SmartProxyGateway` 由 `app/bootstrap.rs` 用结构体字面量装配。
 
 **拆分顺带修掉一处文档错挂**：原 `gateway` 单文件里 `build_http_peer` 的说明
 （「P2：HttpPeer 装配（含 socks 守卫）」）被粘在 `is_tls_for_node` 上方，导致
@@ -224,17 +253,20 @@ Redis 7（6379）/ ClickHouse 24（8123）/ Prometheus 2.53（9090）/ Grafana 1
 
 ## English
 
-### 1. Modules (28)
+### 1. Modules (31)
 
 | Module | Tests | Responsibility | Key APIs |
 |--------|-------|----------------|----------|
-| `main.rs` | 25 | Wiring: typed startup preflight/env binding/supervisor/background tickers/Pingora bootstrap/platform-aware grace and bounded local shutdown orchestration | `env_str/env_secs/split_env_list/supervise/clamp_free_ttl/default_grace_secs` |
+| `main.rs` | 0 | Process entrypoint: keeps Tokio alive during the synchronous Pingora serving loop | `main/run_with_background_runtime` |
+| `app/mod.rs` | 0 | Startup composition: preflight, dependency recovery, worker registration, listeners and signal wiring | `setup_gateway` |
+| `startup_tests.rs` | 26 | Entrypoint, startup configuration, worker supervision and shutdown wiring regressions | `background_runtime_stays_alive_during_service_handoff/supervise_until_restart_then_stop` |
+| `test_allocs.rs` | 0 | Process-wide allocation counter for test builds | `Counting/ALLOCS` |
 | `gateway/mod.rs` | 45 | Data plane: auth/routing/forwarding/retry/metering/telemetry/bridge; settlement callback plus cancellation-safe context guard | `SmartProxyGateway/should_reject_missing_api_key/resolve_bandit_context/status_for_auth_error` |
 | `connect.rs` | 28 | Optional standard HTTP/1.1 CONNECT: authority parsing, auth, standalone listener, bidirectional tunnel | `ConnectTarget/parse_connect_authority/ConnectServerApp` |
 | `router.rs` | 73 | Routing: weighted/sticky/quarantine/atomic swap/arbitrage scaling/active-health gate | `RouterEngine/NodeFilter/normalize_domain/ProbeFailureOutcome` |
 | `model.rs` | 0 | Models: node/spec/context + tier canonicalization | `ProxyNode/canonical_tier/RoutingSpec/ProxyContext/EgressProto` |
 | `startup_config.rs` | 6 | Startup configuration: typed preflight, Admin/Gateway/Metrics/CONNECT/Redis/TenantStore/API key parsing, non-Unicode rejection, and sanitized diagnostics | `StartupConfigInput/StartupConfig/parse_startup_config` |
-| `free_pool/mod.rs` | 67 | Free 2nd line: fetch/two-stage verify/registry/circuit-break/merge | `FreePoolWorker/Source/Verifier/FreeProto/is_routable_ip` |
+| `free_pool/mod.rs` | 85 | Free 2nd line: fetch/two-stage verify/registry/circuit-break/merge | `FreePoolWorker/Source/Verifier/FreeProto/is_routable_ip` |
 | `bandit.rs` | 18 | LinUCB d=4 routing + per-tier forgetting + free risk premium | `forget_every_for_tier/cost_weight_for_tier/FREE_RISK_PREMIUM` |
 | `telemetry.rs` | 7 | Telemetry: MPSC batched XADD + idempotency + dual drop counters | `TelemetryPublisher/TelemetryWorker/TelemetryEvent` |
 | `circuit_breaker.rs` | 13 | Breaker: stream consume + quarantine + target-validity guard | `PassiveCircuitBreaker/parse_delta_message/valid_quarantine_target/quarantine_ttl_for_status` |
@@ -242,7 +274,7 @@ Redis 7（6379）/ ClickHouse 24（8123）/ Prometheus 2.53（9090）/ Grafana 1
 | `analytics.rs` | 8 | Warehouse queries: SLA window + injection guard | `AnalyticsEngine/sla_sql/normalize_sla_rate` |
 | `tenant.rs` | 39 | Tenants: auth/QPS/concurrency/billing (Free $0) | `TenantManager/price_per_gb/resolve_api_key/is_loopback_listen` |
 | `vendor_arbitrage.rs` | 5 | Arbitrage: paid 80/95 + free 50/80 bands | `arbitrage_action/free_pool_action/VendorArbitrageWorker` |
-| `metrics/mod.rs` | 29 | Metrics: :9091 exposition, including CONNECT admission, bytes, and tunnel lifetime | `MetricsRegistry/FreePoolSnapshot/BreakerSnapshot` |
+| `metrics/mod.rs` | 31 | Metrics: :9091 exposition, including CONNECT admission, bytes, and tunnel lifetime | `MetricsRegistry/FreePoolSnapshot/BreakerSnapshot` |
 | `prober.rs` | 7 | Liveness probe: dual-source fallback + client pool + idle eviction | `CanaryProber/extract_exit_ip/ProbeResult` |
 | `pool.rs` | 10 | Prewarm: connect/handshake probe + semaphore + tickets | `ConnectionPrewarmer/WarmStats` |
 | `fingerprint.rs` | 2 | Fingerprint: Chrome 8-header alignment + transport opts | `FingerprintHardener/TCP_WINDOW_BYTES` |
@@ -260,6 +292,28 @@ Redis 7（6379）/ ClickHouse 24（8123）/ Prometheus 2.53（9090）/ Grafana 1
 
 `startup_config.rs` is a pure startup parser helper, including environment collection and invalid-Unicode rejection. The responsibility table also includes `health.rs`, which owns only pure readiness decisions; HTTP wiring remains a separate approved slice.
 
+### `app` startup submodules
+
+Composition follows startup dependency order. Domain modules still own the request hot path. The Admin socket is pre-bound before dependency I/O, and required Redis tenant state is restored before serving.
+
+| Submodule | Responsibility | Key APIs |
+| --- | --- | --- |
+| `app/bootstrap.rs` | Service composition in dependency order | `setup_gateway` |
+| `app/config.rs` | Environment readers, defaults and bounds | `env_secs/default_grace_secs` |
+| `app/lifecycle.rs` | Signal handling and tenant shutdown handoff | `install_signal_watcher` |
+| `app/listeners.rs` | HTTP, optional CONNECT and pre-bound Admin service | `new_server/register_http/register_connect/serve_admin` |
+| `app/routing.rs` | Recover the node catalog and initialize routing | `load_routing` |
+| `app/tenants.rs` | Restore tenant state and hand off flush control | `restore_tenants` |
+| `app/workers/mod.rs` | Background registration entry points | `start_redis/start_prober` |
+| `app/workers/health.rs` | TCP listener and Redis availability checks | `monitor_required_listener/monitor_redis_health` |
+| `app/workers/maintenance.rs` | Metrics service and connection prewarming | `start_metrics/start_prewarm` |
+| `app/workers/probe.rs` | Active health probes and routing feedback | `start_prober` |
+| `app/workers/redis.rs` | Start the telemetry consumer once; register breaker and subscription workers | `start_redis/TelemetryInput` |
+| `app/workers/supervisor.rs` | Restart backoff and cooperative shutdown | `supervise_until` |
+| `app/workers/supply.rs` | Free-pool task registration | `start_free_pool` |
+| `app/workers/sweep.rs` | Periodic cleanup and SOCKS bridge initialization | `start_sweep` |
+| `app/workers/warehouse.rs` | Warehouse writes and SLA weight adjustment | `start_warehouse` |
+
 ### 1.1 `shutdown` internal tests
 
 Shutdown coordinator behaviour tests live in a dedicated submodule and cover drain, flusher join, final-flush ordering, and failure paths.
@@ -274,7 +328,7 @@ Shutdown coordinator behaviour tests live in a dedicated submodule and cover dra
 quarantine + active health + arbitrage scaling + control-plane mutation all mixed
 together). P2-1 splits it by responsibility into the parent module `router.rs`
 (structure + constructors) plus 5 submodule files. **Submodule tests are folded
-into the `router.rs` row above** (73), so the module table stays at 28 rows —
+into the `router.rs` row above** (73), so submodules stay folded into their parent row —
 readers build their mental model by responsibility, and 7 rows would mislead them.
 
 | Submodule | Responsibility | Key APIs |
@@ -300,7 +354,7 @@ The `free_pool` module used to be a 3727-line single file (fetch sources + two-s
 verify + registry state + background worker all mixed together). It is now the
 parent module `free_pool/mod.rs` (types + `shared_client` + re-exports) plus 5
 submodules. **Submodule tests are folded into the `free_pool/mod.rs` row above**;
-the component table has 28 rows total and keeps submodules folded into their parent row.
+submodules stay folded into their parent row.
 
 | Submodule | Responsibility | Key APIs |
 |-----------|----------------|----------|
@@ -309,6 +363,10 @@ the component table has 28 rows total and keeps submodules folded into their par
 | `free_pool/registry.rs` | Pool state: `Health` (EWMA) + `Registry` (TTL/eviction/failure marks) + source breaker + round-robin multi-source intake quota | `Registry/Health/SourceGuard/cap_intake/intake_cap_limit/baseline_bases` |
 | `free_pool/worker.rs` | Driver: env assembly, periodic fetch→verify→geo verdict→Router merge | `FreePoolWorker/FreePoolConfig/apply_geo_verdict/spawn_full_check` |
 | `free_pool/tests.rs` | All unit tests (moved out of the old file's second half) | — |
+| `free_pool/catalog.rs` | Built-in candidate sources, source identifiers and opt-in selection | `SourceId/SourceCatalog/select_enabled_candidates` |
+| `free_pool/merge.rs` | Cross-source deduplication, provenance and fair intake | `merge_candidates/fair_intake` |
+| `free_pool/schedule.rs` | Independent source refresh, backoff and outcome tracking | `RefreshSchedule/FeedRunner` |
+| `free_pool/source_http.rs` | Dedicated source-download HTTP client and address policy | `SourcePolicy/SourceHttpClient` |
 
 **Two differences from the `router` split** (both hit in practice): (1) `router`
 keeps both `router.rs` and `router/`, while `free_pool` uses `free_pool/mod.rs`
@@ -328,7 +386,7 @@ The `gateway` module used to be a 2275-line single file mixing **four concerns**
 pure auth/tier decisions, LinUCB routing context, upstream peer assembly, and SOCKS
 bridge forwarding — plus 40 unit tests. It is now the parent module `gateway/mod.rs`
 (struct + trace id + `parse_routing_spec` + re-exports) plus 6 submodules.
-**Submodule tests are folded into the `gateway/mod.rs` row above**; the component table has 28 rows total and keeps submodules folded into their parent row.
+**Submodule tests are folded into the `gateway/mod.rs` row above**; submodules stay folded into their parent row.
 
 | Submodule | Responsibility | Key APIs |
 |-----------|----------------|----------|
@@ -342,7 +400,7 @@ bridge forwarding — plus 40 unit tests. It is now the parent module `gateway/m
 **Why `impl SmartProxyGateway` is split across bandit/socks**: Rust allows inherent
 impls of one type in any module of the same crate. These methods serve two different
 concerns (routing vs. SOCKS bridge), so keeping each next to its concern reads better
-than cramming everything into `gateway/mod.rs`. The constructor is not here — `main.rs`
+than cramming everything into `gateway/mod.rs`. The constructor is not here — `app/bootstrap.rs`
 assembles `SmartProxyGateway` with a struct literal.
 
 **The split also fixed a doc mis-attachment**: in the old single-file `gateway` module, the doc for

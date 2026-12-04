@@ -353,16 +353,19 @@ def check_md_matches_json() -> list[str]:
     text = BASELINE_MD.read_text(encoding="utf-8")
     base = baseline_entries()
     problems: list[str] = []
+    # Match the entire row: a percentage in another file or column proves nothing.
+    rows = {}
+    for name, *metrics in re.findall(
+        r"^\| `([^`]+)` \| ([\d.]+%) \| ([\d.]+%) \| ([\d.]+%) \|$", text, re.M
+    ):
+        if name in rows:
+            problems.append(f"[C] `{BASELINE_MD.name}` 重复登记 `{name}`")
+        rows[name] = metrics
     for name, entry in sorted(base.items()):
-        want = entry.get("lines")
-        if want is None:
-            continue
-        # markdown 行形如 `| `router.rs` | 118 | 92.37% | ... |`
-        needle = f"{want:.2f}%"
-        if needle not in text:
+        expected = [f"{entry[key]:.2f}%" for key in ("lines", "regions", "functions")]
+        if rows.get(name) != expected:
             problems.append(
-                f"[C] `{BASELINE_MD.name}` 里找不到 `{name}` 的行覆盖率 {needle}"
-                "（文档与 JSON 不一致 ⇒ 至少一边是假的）"
+                f"[C] `{name}` 覆盖率：文档 {rows.get(name)} / JSON {expected}"
             )
     return problems
 

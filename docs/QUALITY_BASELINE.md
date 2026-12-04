@@ -19,7 +19,7 @@
 
 | 指标 | 值 | 复现命令 |
 | ---- | -- | -------- |
-| 单元测试通过数 | **487** | `cd gateway && cargo test --locked --workspace` |
+| 单元测试通过数 | **508** | `cd gateway && cargo test --locked --all-targets -- --test-threads=1` |
 | 单元测试失败数 | **0** | 同上 |
 | 忽略测试数 | **11** | 同上 |
 | 其中：真 live 测试 | **7** | 需外部依赖（CH/Redis/mock 上游），不进快速门 |
@@ -27,7 +27,12 @@
 | release bandit 臂数 | 8 臂均 <200ns | `cargo test --locked --release bandit` |
 | Python 静态门 | **22** 个 | `ls tools/check_*.py`（口径：`tools/` 下 `check_*.py` 且已接入 CI） |
 
-### 本轮验证（2026-11-27，Windows offline）
+### 本轮验证（2026-12-04，Windows）
+
+- 单测 **508 通过 / 0 失败 / 11 忽略**；`redis_startup` 集成测试 **11 通过 / 0 失败**；单独运行的 3 个串行分配测试全部通过。
+- 与 `a3da495` 同环境对照：单测 507 → 508，仅新增 Tokio runtime 交接回归。性能、Linux 信号及外部依赖专项不由这组结果证明，详见[网关模块化任务图](../plan/2026-12-04-gateway-modularization.md)。
+
+### 历史验证（2026-11-27，Windows offline）
 
 - Workspace unit binary: **487 passed / 0 failed / 11 ignored**; `redis_startup` integration: **11 passed / 0 failed**.
 - `cargo fmt --manifest-path gateway/Cargo.toml --check`, all-target workspace `cargo check`, strict all-target Clippy, component table, documentation consistency, Admin routes, observability truth and plaintext-credential gates passed.
