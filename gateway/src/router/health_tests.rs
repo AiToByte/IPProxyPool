@@ -67,7 +67,18 @@ fn any_spec() -> RoutingSpec {
 
 /// 该地址当前是否被主动健康摘除（走公开判定的**同一份表**）。
 fn is_unhealthy(r: &RouterEngine, addr: &str) -> bool {
-    r.is_active_unhealthy(addr, Instant::now())
+    r.get_node_by_addr(addr)
+        .is_some_and(|node| r.is_active_unhealthy(&node, Instant::now()))
+}
+
+fn published(router: &RouterEngine, addr: &str) -> Arc<ProxyNode> {
+    router.get_node_by_addr(addr).expect("published fixture")
+}
+
+fn failures_at(router: &RouterEngine, addr: &str) -> u32 {
+    router
+        .get_node_by_addr(addr)
+        .map_or(0, |node| router.probe_consecutive_failures(&node))
 }
 
 // =====================================================================
@@ -86,11 +97,11 @@ fn active_health_threshold_excludes_and_success_recovers() {
 
     // 第 1 次失败：只累计，未达阈值 ⇒ 节点**仍可选**。
     assert_eq!(
-        r.record_probe_failure(addr),
+        r.record_probe_failure(&published(&r, addr)),
         ProbeFailureOutcome::BelowThreshold,
         "未达阈值不得摘除"
     );
-    assert_eq!(r.probe_consecutive_failures(addr), 1);
+    assert_eq!(failures_at(&r, addr), 1);
     assert!(!is_unhealthy(&r, addr), "未达阈值不得进入摘除态");
     assert!(
         r.get_healthy_candidates(&any_spec())
@@ -101,7 +112,7 @@ fn active_health_threshold_excludes_and_success_recovers() {
 
     // 第 2 次失败：达阈值 ⇒ 摘除，数据面立刻看不到它。
     assert_eq!(
-        r.record_probe_failure(addr),
+        r.record_probe_failure(&published(&r, addr)),
         ProbeFailureOutcome::MarkedUnhealthy
     );
     assert!(is_unhealthy(&r, addr), "达阈值必须进入摘除态");
@@ -117,20 +128,23 @@ fn active_health_threshold_excludes_and_success_recovers() {
     // 也不重复执行安全阀（否则会对同一节点反复跑一遍全池计数）。
     // 这条分支的判别点：返回 `RefreshedUnhealthy` 而非 `MarkedUnhealthy`。
     assert_eq!(
-        r.record_probe_failure(addr),
+        r.record_probe_failure(&published(&r, addr)),
         ProbeFailureOutcome::RefreshedUnhealthy,
         "已在摘除中的节点再次失败必须只刷新冷却，不得重复摘除"
     );
     assert_eq!(r.active_unhealthy_len(), 1, "刷新冷却不得改变摘除节点数");
     assert_eq!(
-        r.probe_consecutive_failures(addr),
+        failures_at(&r, addr),
         2,
         "已在摘除中时不得再累计失败次数（阈值判定已通过，无需重复计数）"
     );
 
     // 探测成功 ⇒ 恢复（记录被整条清空）。
-    assert!(r.record_probe_success(addr), "成功必须清掉该节点的健康记录");
-    assert_eq!(r.probe_consecutive_failures(addr), 0);
+    assert!(
+        r.record_probe_success(&published(&r, addr)),
+        "成功必须清掉该节点的健康记录"
+    );
+    assert_eq!(failures_at(&r, addr), 0);
     assert_eq!(r.active_unhealthy_len(), 0);
     assert!(
         r.get_healthy_candidates(&any_spec())
@@ -151,7 +165,7 @@ fn active_health_never_removes_last_eligible_node() {
     let addr = "10.0.0.1:8080";
 
     assert_eq!(
-        r.record_probe_failure(addr),
+        r.record_probe_failure(&published(&r, addr)),
         ProbeFailureOutcome::SuppressedLastNode,
         "安全阀必须抑制「摘到最后一个可用节点」"
     );
@@ -166,7 +180,7 @@ fn active_health_never_removes_last_eligible_node() {
 
     // 再失败仍然被抑制（计数继续累计，但状态不落）。
     assert_eq!(
-        r.record_probe_failure(addr),
+        r.record_probe_failure(&published(&r, addr)),
         ProbeFailureOutcome::SuppressedLastNode
     );
     assert_eq!(r.active_unhealthy_len(), 0);
@@ -191,14 +205,14 @@ fn active_health_safety_valve_counts_only_weighted_nodes() {
 
     // A 摘得掉（还有 B 顶上）。
     assert_eq!(
-        r.record_probe_failure(a),
+        r.record_probe_failure(&published(&r, a)),
         ProbeFailureOutcome::MarkedUnhealthy
     );
 
     // B 摘不得（摘了就没人了）——**这正是「weight=0 不算可用」的判别点**：
     // 若把 C 误计为可用，可用数会是 3、摘除数 1，差值 2 > 1 ⇒ B 会被放行摘除。
     assert_eq!(
-        r.record_probe_failure(b),
+        r.record_probe_failure(&published(&r, b)),
         ProbeFailureOutcome::SuppressedLastNode,
         "weight=0 的节点不得计入安全阀的「可用节点」"
     );
@@ -206,11 +220,11 @@ fn active_health_safety_valve_counts_only_weighted_nodes() {
 
     // C 权重为 0 ⇒ 连「可用」都不是，探测失败不落任何状态。
     assert_eq!(
-        r.record_probe_failure(c),
+        r.record_probe_failure(&published(&r, c)),
         ProbeFailureOutcome::NodeGone,
         "weight=0 的节点不属于「池中且可用」，迟到探测不落状态"
     );
-    assert_eq!(r.probe_consecutive_failures(c), 0);
+    assert_eq!(failures_at(&r, c), 0);
 }
 
 // =====================================================================
@@ -247,7 +261,7 @@ fn active_health_migrates_sticky_session() {
 
     // A 被摘除。
     assert_eq!(
-        r.record_probe_failure(a),
+        r.record_probe_failure(&published(&r, a)),
         ProbeFailureOutcome::MarkedUnhealthy
     );
 
@@ -282,7 +296,7 @@ fn active_health_cooldown_expires_and_refailure_remarks() {
     let a = "10.0.0.1:8080";
 
     assert_eq!(
-        r.record_probe_failure(a),
+        r.record_probe_failure(&published(&r, a)),
         ProbeFailureOutcome::MarkedUnhealthy
     );
     assert!(is_unhealthy(&r, a));
@@ -294,14 +308,14 @@ fn active_health_cooldown_expires_and_refailure_remarks() {
     assert!(!is_unhealthy(&r, a), "冷却到期后必须放行");
     assert_eq!(r.active_unhealthy_len(), 0);
     assert_eq!(
-        r.probe_consecutive_failures(a),
+        failures_at(&r, a),
         1,
         "冷却到期不得清零连续失败次数（否则节点会在摘除—放行—再摘之间反复横跳）"
     );
 
     // 再次失败：阈值判定必须**立即**通过（累计已 ≥ 阈值），不再从 0 数起。
     assert_eq!(
-        r.record_probe_failure(a),
+        r.record_probe_failure(&published(&r, a)),
         ProbeFailureOutcome::MarkedUnhealthy,
         "冷却到期后的再失败必须立即重摘，而不是重新累计阈值"
     );
@@ -323,22 +337,19 @@ fn active_health_pruned_on_pool_replacement() {
 
     // 阈值 5 ⇒ 这次失败只累计（留下健康条目），便于观察清理行为。
     assert_eq!(
-        r.record_probe_failure(a),
+        r.record_probe_failure(&published(&r, a)),
         ProbeFailureOutcome::BelowThreshold
     );
-    assert_eq!(r.probe_consecutive_failures(a), 1);
+    assert_eq!(failures_at(&r, a), 1);
 
     // 换池：A 不在新池中 ⇒ 它的健康条目是僵尸，必须被清掉。
     r.reload_nodes(vec![up("10.0.0.9", 8080, "DE")]);
     assert_eq!(
-        r.probe_consecutive_failures(a),
+        failures_at(&r, a),
         0,
         "池替换后指向已不存在节点的健康条目必须被清理（否则表无限膨胀且指标失真）"
     );
-    assert!(
-        !r.active_health.contains_key(a),
-        "僵尸条目必须从健康表中移除"
-    );
+    assert!(r.active_health.is_empty(), "僵尸条目必须从健康表中移除");
 }
 
 // =====================================================================
@@ -354,7 +365,7 @@ fn probe_candidates_include_unhealthy_for_recovery() {
     );
     let a = "10.0.0.1:8080";
     assert_eq!(
-        r.record_probe_failure(a),
+        r.record_probe_failure(&published(&r, a)),
         ProbeFailureOutcome::MarkedUnhealthy
     );
 
@@ -380,18 +391,125 @@ fn active_health_ignores_stale_probe_for_removed_node() {
     );
     let a = "10.0.0.1:8080";
 
+    let in_flight = published(&r, a);
     // A 被控制面删除。
     assert!(r.remove_node(a).is_some());
     assert!(r.get_node_by_addr(a).is_none());
 
     // 探针在途的失败结果此刻才回来 ⇒ 必须被识别为「节点已不在」。
     assert_eq!(
-        r.record_probe_failure(a),
+        r.record_probe_failure(&in_flight),
         ProbeFailureOutcome::NodeGone,
         "对已删除节点的迟到探测结果不得落健康状态"
     );
-    assert_eq!(r.probe_consecutive_failures(a), 0);
+    assert_eq!(failures_at(&r, a), 0);
     assert_eq!(r.active_unhealthy_len(), 0);
+}
+
+#[test]
+fn r2_late_success_and_failure_cannot_cross_replacement() {
+    let old = up("10.0.0.1", 8080, "US");
+    let router =
+        RouterEngine::new_with_probe_policy(vec![old.clone(), up("10.0.0.2", 8080, "JP")], 1, 300);
+    assert_eq!(
+        router.record_probe_failure(&published(&router, &old.addr)),
+        ProbeFailureOutcome::MarkedUnhealthy
+    );
+    let stale_probe = published(&router, &old.addr);
+    router.reload_nodes(vec![old.clone(), up("10.0.0.2", 8080, "JP")]);
+    let replacement = published(&router, &old.addr);
+    assert_ne!(stale_probe.instance_id(), replacement.instance_id());
+
+    assert!(!router.record_probe_success(&stale_probe));
+    assert_eq!(
+        router.record_probe_failure(&stale_probe),
+        ProbeFailureOutcome::NodeGone
+    );
+    assert!(!is_unhealthy(&router, &old.addr));
+    assert_eq!(router.probe_consecutive_failures(&replacement), 0);
+    assert_eq!(
+        router.record_probe_failure(&replacement),
+        ProbeFailureOutcome::MarkedUnhealthy
+    );
+    assert!(!router.record_probe_success(&stale_probe));
+    assert!(is_unhealthy(&router, &old.addr));
+    assert!(router.record_probe_success(&replacement));
+}
+
+#[test]
+fn r2_old_snapshot_cannot_select_an_unhealthy_instance_after_cleanup() {
+    let node = up("10.0.0.1", 8080, "US");
+    let router =
+        RouterEngine::new_with_probe_policy(vec![node.clone(), up("10.0.0.2", 8080, "JP")], 1, 300);
+    let before = router.snapshot.load();
+    assert_eq!(
+        router.record_probe_failure(&before.nodes()[0]),
+        ProbeFailureOutcome::MarkedUnhealthy
+    );
+    router.adjust_vendor_weight("mock-provider", "US", 0);
+    assert!(router.active_health.is_empty());
+    let spec = RoutingSpec {
+        country: Some("US".into()),
+        ..any_spec()
+    };
+    assert!(router
+        .select_in_snapshot(&before, &spec, &[], Instant::now())
+        .is_none());
+}
+
+#[test]
+fn r2_quarantine_survives_replacement_and_success_feedback() {
+    let node = up("10.0.0.1", 8080, "US").with_exit_ip(Some("192.0.2.7".into()));
+    let router = RouterEngine::new(vec![node.clone()]);
+    router.set_quarantine("example.test", "192.0.2.7", 300);
+    router.reload_nodes(vec![node.clone()]);
+    router.record_probe_success(&published(&router, &node.addr));
+    let spec = RoutingSpec {
+        target_domain: "example.test".into(),
+        ..any_spec()
+    };
+    assert!(router.select_node(&spec).is_none());
+    assert!(router.select_node(&any_spec()).is_some());
+}
+
+#[test]
+fn r2_positive_reweight_preserves_probe_lifetime_but_disable_reenable_replaces_it() {
+    let node = up("10.0.0.1", 8080, "US");
+    let router = RouterEngine::new(vec![node.clone(), up("10.0.0.2", 8080, "JP")]);
+    let original = published(&router, &node.addr);
+    router.adjust_vendor_weight("mock-provider", "US", 40);
+    let reweighted = published(&router, &node.addr);
+    assert_eq!(original.instance_id(), reweighted.instance_id());
+    assert_ne!(
+        router.record_probe_failure(&original),
+        ProbeFailureOutcome::NodeGone
+    );
+    router.adjust_vendor_weight("mock-provider", "US", 0);
+    assert_eq!(
+        router.record_probe_failure(&reweighted),
+        ProbeFailureOutcome::NodeGone
+    );
+    router.adjust_vendor_weight("mock-provider", "US", 40);
+    let reenabled = published(&router, &node.addr);
+    assert_ne!(reweighted.instance_id(), reenabled.instance_id());
+    assert_eq!(router.probe_consecutive_failures(&reenabled), 0);
+}
+
+#[test]
+fn r2_same_address_replacement_does_not_inherit_health() {
+    let node = up("10.0.0.1", 8080, "US");
+    let router =
+        RouterEngine::new_with_probe_policy(vec![node.clone(), up("10.0.0.2", 8080, "JP")], 1, 300);
+    assert_eq!(
+        router.record_probe_failure(&published(&router, &node.addr)),
+        ProbeFailureOutcome::MarkedUnhealthy
+    );
+
+    // Even an identical full replacement starts a new lifetime.
+    router.reload_nodes(vec![node.clone(), up("10.0.0.2", 8080, "JP")]);
+
+    assert!(!is_unhealthy(&router, &node.addr));
+    assert_eq!(failures_at(&router, &node.addr), 0);
 }
 
 // =====================================================================
@@ -414,7 +532,7 @@ fn opt_r18_active_health_gate_matches_table_under_concurrency() {
                 // 每个线程各自克隆一份 `Arc`：`Arc` 不实现 `Copy`，
                 // 直接 move 会把 `r` 吃掉（外层还要用它做断言）。
                 let engine = Arc::clone(&r);
-                s.spawn(move || engine.record_probe_failure(a))
+                s.spawn(move || engine.record_probe_failure(&published(&engine, a)))
             })
             .collect();
         handles
@@ -449,10 +567,7 @@ fn opt_r18_active_health_gate_matches_table_under_concurrency() {
     // 计数器低估会让安全阀放行「摘到全池 503」。
     let by_scan = r.active_unhealthy_len();
     assert_eq!(by_scan, unhealthy, "全表扫描与同快照计数必须自洽");
-    let by_per_node = addrs
-        .iter()
-        .filter(|a| r.is_active_unhealthy(a, Instant::now()))
-        .count();
+    let by_per_node = addrs.iter().filter(|a| is_unhealthy(&r, a)).count();
     assert_eq!(
         by_per_node, by_scan,
         "逐条判定与全表扫描必须一致（表即真相）"

@@ -1,31 +1,104 @@
-//! node_mgmt：从 `router.rs` 抽出的 `RouterEngine` 方法子集（纯搬移，行为不变）。
-//!
-//! 本文件是 `router` 的子模块，经 `use super::*;` 继承 `RouterEngine` 的私有字段
-//! 与 `router` 模块的私有自由函数（Rust 规则：私有项对其**定义模块及其全部
-//! 后代**可见，故子模块可直接访问父模块的私有内容）。
-//!
-//! **不做 `pub(crate) use x::*` 再导出**：本文件里的方法都是**固有方法**
-//! （inherent method），调用方写 `engine.foo()` 即可，Rust 不要求为固有方法
-//! import——再导出会触发 `unused_imports`（`use super::*` 的 glob-of-glob 不算
-//! "使用"）。跨子模块需要共享的**自由函数**才需要显式可见，唯一的例子是
-//! `select::pick_weighted_streaming`，由 `router::tests` 直接
-//! `use super::select::pick_weighted_streaming;` 引入。
+//! Serialized node publication and weight policy updates.
 
 use super::*;
-use crate::model::ProxyNode;
+use crate::model::{NodeInstance, ProxyNode};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
 
-use std::sync::Arc;
+pub(super) fn new_instance(node: ProxyNode) -> Arc<ProxyNode> {
+    Arc::new(ProxyNode {
+        instance: Some(Arc::new(NodeInstance {
+            id: NodeInstanceId::fresh(),
+            blocked_after_retirement: AtomicBool::new(false),
+        })),
+        ..node
+    })
+}
+
+fn with_weight(node: &Arc<ProxyNode>, weight: u32) -> Arc<ProxyNode> {
+    if node.weight == weight {
+        return Arc::clone(node);
+    }
+    let updated = ProxyNode {
+        weight,
+        ..(**node).clone()
+    };
+    if (node.weight == 0) != (weight == 0) {
+        new_instance(updated)
+    } else {
+        Arc::new(updated)
+    }
+}
+
+fn scaled_weight(weight: u32, factor: f64) -> u32 {
+    if factor <= 0.0 {
+        0
+    } else if (factor - 1.0).abs() <= f64::EPSILON {
+        weight
+    } else {
+        ((weight as f64 * factor).round() as u32).max(1)
+    }
+}
+
+/// Compare only connection identity; health survives harmless metadata refreshes.
+fn reconcile_free_node(previous: Option<&ProxyNode>, node: ProxyNode) -> Arc<ProxyNode> {
+    let Some(previous) = previous.filter(|old| {
+        old.supply_id == node.supply_id
+            && old.provider == node.provider
+            && old.proto == node.proto
+            && old.username == node.username
+            && old.password == node.password
+            && (old.weight == 0) == (node.weight == 0)
+    }) else {
+        return new_instance(node);
+    };
+    Arc::new(ProxyNode {
+        instance: previous.instance.clone(),
+        ..node
+    })
+}
 
 impl RouterEngine {
     /// Call while holding `write_lock` from the start of the read-modify-write.
     fn store_nodes(&self, next: Vec<Arc<ProxyNode>>) {
-        self.snapshot
-            .store(Arc::new(buckets::RoutingSnapshot::new(next)));
-        // 步骤 54：池已换 ⇒ 旧的主动健康条目里有相当一部分指向**已不存在**的节点
-        // （僵尸）。不清理的话，这些 addr 会一直占着健康表，且计数类指标失真。
-        // 在此清理（而非等探针 tick）是必要的：控制面换池后**立刻**就该反映现状。
-        self.prune_active_health_orphans();
+        let next = Arc::new(buckets::RoutingSnapshot::new(next));
+        self.block_retired_nodes(&next);
+        self.snapshot.store(Arc::clone(&next));
+        // No feedback can reinsert retired entries while publication holds the lock.
+        self.active_health
+            .retain(|id, _| next.contains_probe_instance(*id));
     }
+    fn block_retired_nodes(&self, next: &buckets::RoutingSnapshot) {
+        let disabled: std::collections::HashSet<_> = next
+            .nodes()
+            .iter()
+            .filter(|node| node.weight == 0)
+            .map(|node| node.addr.as_str())
+            .collect();
+        let now = Instant::now();
+        for node in self
+            .snapshot
+            .load()
+            .nodes()
+            .iter()
+            .filter(|node| node.weight > 0)
+        {
+            let Some(instance) = node.instance.as_ref() else {
+                continue;
+            };
+            if !next.contains_probe_instance(instance.id)
+                && (disabled.contains(node.addr.as_str()) || self.is_active_unhealthy(node, now))
+            {
+                // Set before health cleanup so old readers cannot observe both as clear.
+                instance
+                    .blocked_after_retirement
+                    .store(true, Ordering::Release);
+            }
+        }
+    }
+
     /// 全量原子替换池子（稳定 API：控制面热更新，零停机）。
     /// 生产流量走快照读；测试与运维手工调用。
     ///
@@ -38,9 +111,10 @@ impl RouterEngine {
         // 全量替换建立新的节点生命周期；旧节点的自动状态不能按地址复用。
         self.paid_base_weight.clear();
         self.sla_derated_nodes.clear();
-        let pools_vec: Vec<Arc<ProxyNode>> = new_nodes.into_iter().map(Arc::new).collect();
+        let pools_vec: Vec<Arc<ProxyNode>> = new_nodes.into_iter().map(new_instance).collect();
         self.store_nodes(pools_vec);
     }
+    #[cfg(test)]
     pub fn replace_vendor_nodes(&self, prefix: &str, nodes: Vec<ProxyNode>) {
         let _guard = self.write_lock.lock();
         let guard = self.snapshot.load();
@@ -61,11 +135,48 @@ impl RouterEngine {
             self.paid_base_weight.remove(&addr);
             self.sla_derated_nodes.remove(&addr);
         }
-        next.extend(nodes.into_iter().map(Arc::new));
+        next.extend(nodes.into_iter().map(new_instance));
         self.store_nodes(next);
         // OPT-R4 B11：merge（含空快照）后顺带清理僵尸因子。
-        self.prune_free_scales();
+        self.prune_free_policy_locked();
     }
+    /// Reconcile raw FreePool supply and apply the latest policy in one transaction.
+    /// Returns the positive-weight count of the actual published free subset.
+    pub(crate) fn publish_free_nodes(&self, nodes: Vec<ProxyNode>) -> u64 {
+        let _lock = self.write_lock.lock();
+        let snapshot = self.snapshot.load();
+        let mut previous = std::collections::HashMap::new();
+        let mut next = Vec::with_capacity(snapshot.nodes().len().saturating_add(nodes.len()));
+        for node in snapshot.nodes() {
+            if is_free_provider(&node.provider) {
+                previous.insert(node.addr.as_str(), node.as_ref());
+            } else {
+                next.push(Arc::clone(node));
+            }
+        }
+        let mut positive = 0;
+        for node in nodes.into_iter().filter(|n| is_free_provider(&n.provider)) {
+            let weight = if self
+                .disabled_free_groups
+                .contains(&scale_key(&node.provider, &node.country))
+            {
+                0
+            } else {
+                scaled_weight(node.weight, self.free_factor(&node.provider, &node.country))
+            };
+            positive += u64::from(weight > 0);
+            next.push(reconcile_free_node(
+                previous.get(node.addr.as_str()).copied(),
+                ProxyNode { weight, ..node },
+            ));
+        }
+        drop(previous);
+        drop(snapshot);
+        self.store_nodes(next);
+        self.prune_free_policy_locked();
+        positive
+    }
+
     pub fn add_node(&self, node: ProxyNode) -> Result<(), String> {
         let _guard = self.write_lock.lock();
         let guard = self.snapshot.load();
@@ -73,7 +184,7 @@ impl RouterEngine {
             return Err(format!("node {} already exists", node.addr));
         }
         let mut next = guard.nodes().to_vec();
-        next.push(Arc::new(node));
+        next.push(new_instance(node));
         drop(guard);
         self.store_nodes(next);
         Ok(())
@@ -101,6 +212,15 @@ impl RouterEngine {
     }
     pub fn adjust_vendor_weight(&self, vendor: &str, country: &str, weight: u32) {
         let _guard = self.write_lock.lock();
+        if is_free_provider(vendor) {
+            let key = scale_key(vendor, country);
+            if weight == 0 {
+                self.disabled_free_groups.insert(key);
+            } else if self.disabled_free_groups.remove(&key).is_some() {
+                // Explicit re-enable starts with no stale automatic scale.
+                self.free_scale.remove(&key);
+            }
+        }
         let guard = self.snapshot.load();
         let next: Vec<Arc<ProxyNode>> = guard
             .nodes()
@@ -112,9 +232,7 @@ impl RouterEngine {
                         self.paid_base_weight.insert(n.addr.clone(), weight);
                     }
                     self.sla_derated_nodes.remove(&n.addr);
-                    let mut updated = (**n).clone();
-                    updated.weight = weight;
-                    Arc::new(updated)
+                    with_weight(n, weight)
                 } else {
                     Arc::clone(n)
                 }
@@ -140,9 +258,7 @@ impl RouterEngine {
                     continue;
                 }
                 self.sla_derated_nodes.insert(node.addr.clone());
-                let mut updated = (**node).clone();
-                updated.weight = 0;
-                next.push(Arc::new(updated));
+                next.push(with_weight(node, 0));
                 continue;
             }
 
@@ -154,18 +270,14 @@ impl RouterEngine {
                         .map(|base| *base)
                         .filter(|base| *base > 0)
                         .unwrap_or(weight);
-                    let mut updated = (**node).clone();
-                    updated.weight = restored_weight.min(200);
-                    next.push(Arc::new(updated));
+                    next.push(with_weight(node, restored_weight.min(200)));
                 } else {
                     next.push(Arc::clone(node));
                 }
                 continue;
             }
 
-            let mut updated = (**node).clone();
-            updated.weight = weight;
-            next.push(Arc::new(updated));
+            next.push(with_weight(node, weight));
         }
         drop(guard);
         self.store_nodes(next);
@@ -186,9 +298,10 @@ impl RouterEngine {
                     .paid_base_weight
                     .entry(n.addr.clone())
                     .or_insert_with(|| n.weight);
-                let mut updated = (**n).clone();
-                updated.weight = base.saturating_mul(boost).saturating_div(100).clamp(1, 200);
-                Arc::new(updated)
+                with_weight(
+                    n,
+                    base.saturating_mul(boost).saturating_div(100).clamp(1, 200),
+                )
             })
             .collect();
         drop(guard);
@@ -225,7 +338,12 @@ impl RouterEngine {
             .cloned()
             .collect()
     }
-    pub(crate) fn prune_free_scales(&self) {
+    pub(super) fn prune_free_scales(&self) {
+        let _guard = self.write_lock.lock();
+        self.prune_free_policy_locked();
+    }
+
+    fn prune_free_policy_locked(&self) {
         let live: std::collections::HashSet<(String, String)> = self
             .snapshot
             .load()
@@ -239,10 +357,14 @@ impl RouterEngine {
         let _guard = self.write_lock.lock();
         // NEXT-B6：因子同步记表（含 factor<=0 显式摘除，合并后依然生效）。
         // OPT-R4 B11：显式 1.0 等价缺省——删键不残留（表随 scale 插入永不清理即僵尸）。
+        let key = scale_key(vendor, country);
+        if self.disabled_free_groups.contains(&key) {
+            return;
+        }
         if factor == 1.0 {
-            self.free_scale.remove(&scale_key(vendor, country));
+            self.free_scale.remove(&key);
         } else {
-            self.free_scale.insert(scale_key(vendor, country), factor);
+            self.free_scale.insert(key, factor);
         }
         let guard = self.snapshot.load();
         let next: Vec<Arc<ProxyNode>> = guard
@@ -250,16 +372,12 @@ impl RouterEngine {
             .iter()
             .map(|n| {
                 if n.provider == vendor && n.country.eq_ignore_ascii_case(country) {
-                    let mut updated = (**n).clone();
-                    // REVIEW-R2 Q5：factor<=0 即显式摘除（matches 滤 0）；factor>0 下限钳 1——
-                    // 复乘不得几何衰减到 0（生产 factor 仅 0.0/0.5 触发不了，任意小 factor 才暴露；
-                    // 非 finite（NaN）`as u32` 饱和为 0，同样被下限兜住，永不意外摘除）。
-                    updated.weight = if factor <= 0.0 {
-                        0
+                    let weight = if factor == 1.0 {
+                        n.weight.max(1)
                     } else {
-                        ((n.weight as f64 * factor).round() as u32).max(1)
+                        scaled_weight(n.weight, factor)
                     };
-                    Arc::new(updated)
+                    with_weight(n, weight)
                 } else {
                     Arc::clone(n)
                 }

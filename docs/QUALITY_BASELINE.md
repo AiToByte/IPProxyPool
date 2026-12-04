@@ -19,7 +19,7 @@
 
 | 指标 | 值 | 复现命令 |
 | ---- | -- | -------- |
-| 单元测试通过数 | **511** | `cd gateway && cargo test --locked --all-targets -- --test-threads=1` |
+| 单元测试通过数 | **518** | `cd gateway && cargo test --locked --all-targets -- --test-threads=1` |
 | 单元测试失败数 | **0** | 同上 |
 | 忽略测试数 | **11** | 同上 |
 | 其中：真 live 测试 | **7** | 需外部依赖（CH/Redis/mock 上游），不进快速门 |
@@ -27,7 +27,12 @@
 | release bandit 臂数 | 8 臂均 <200ns | `cargo test --locked --release bandit` |
 | Python 静态门 | **22** 个 | `ls tools/check_*.py`（口径：`tools/` 下 `check_*.py` 且已接入 CI） |
 
-### 本轮验证（2026-12-04，R1，Windows）
+### 本轮验证（2026-12-04，R2，Windows）
+
+- 单测 **518 通过 / 0 失败 / 11 忽略**；Redis 启动集成测试 **11 通过**；三项串行分配契约全部通过。
+- 行覆盖率 **78.05%**，低于 80% 目标。按实测更新覆盖率基线，门禁仍保留 1.0 个百分点容差。逐文件变化和未执行的 Linux 发布验证详见[任务图](../plan/2026-12-04-gateway-modularization.md)。
+
+### 历史验证（2026-12-04，R1，Windows）
 
 - 单测 **511 通过 / 0 失败 / 11 忽略**；Redis 启动集成测试 **11 通过**；单独运行的 3 个串行分配契约全部通过。
 - 行覆盖率 **77.89%**，通过现有防回退门禁，未达到 80% 目标。Linux release 性能验收尚未执行，详见[任务图](../plan/2026-12-04-gateway-modularization.md)。

@@ -137,7 +137,10 @@ fn r1_in_progress_selection_keeps_its_generation_after_reload() {
         let selected = router
             .select_in_snapshot(&snapshot, &spec, &[], Instant::now())
             .expect("old bucket is still available");
-        assert_eq!(*selected, old);
+        assert_eq!(
+            (selected.addr.as_str(), selected.weight),
+            (old.addr.as_str(), old.weight)
+        );
         assert!(Arc::ptr_eq(&selected, &snapshot.nodes()[0]));
         assert_eq!(router.select_node(&spec).expect("new bucket").weight, 42);
     });

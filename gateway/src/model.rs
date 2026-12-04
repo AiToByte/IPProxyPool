@@ -3,12 +3,51 @@
 //! GW-4 已落地：`tenant_id` / `tenant_account` / `transferred_bytes` 均为
 //! 稳定 API（网关鉴权/计量/遥测全链路消费），不再是预留字段。
 
-use std::sync::Arc;
+use std::num::NonZeroU64;
+use std::sync::{
+    atomic::{AtomicBool, AtomicU64, Ordering},
+    Arc,
+};
 use std::time::Instant;
 
 use crate::bandit::VectorD;
 use crate::health::AdmissionLease;
 use crate::tenant::{TenantAccount, TenantSettlement};
+
+/// Process-local identity; never serialized.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct NodeInstanceId(NonZeroU64);
+
+impl NodeInstanceId {
+    pub(crate) fn fresh() -> Self {
+        static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+        let mut id = NEXT_ID.load(Ordering::Relaxed);
+        // Never reuse an ID while a probe may still hold it.
+        loop {
+            let next = id.checked_add(1).expect("node instance IDs exhausted");
+            match NEXT_ID.compare_exchange_weak(id, next, Ordering::Relaxed, Ordering::Relaxed) {
+                Ok(_) => return Self(NonZeroU64::new(id).expect("IDs start at one")),
+                Err(current) => id = current,
+            }
+        }
+    }
+}
+
+/// The retirement marker lives as long as readers hold this instance, rather
+/// than leaving a tombstone in the active health table.
+#[derive(Debug)]
+pub(crate) struct NodeInstance {
+    pub(crate) id: NodeInstanceId,
+    pub(crate) blocked_after_retirement: AtomicBool,
+}
+
+impl PartialEq for NodeInstance {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+    }
+}
+
+impl Eq for NodeInstance {}
 
 /// Upstream egress proxy node metadata.
 ///
@@ -27,6 +66,9 @@ pub struct ProxyNode {
     pub tier: String,
     pub provider: String,
     pub weight: u32,
+    pub(crate) instance: Option<Arc<NodeInstance>>,
+    /// A supply entry ID can change between publications even at the same address.
+    pub(crate) supply_id: Option<NodeInstanceId>,
     /// P2 出站协议（默认 Http；SOCKS 节点经 `with_proto` 标注，走翻译桥出站）。
     pub proto: EgressProto,
     /// R3-2 真 egress 出口 IP（FullCheck 实测；None＝未知/经典 HTTP 节点，
@@ -95,9 +137,15 @@ impl ProxyNode {
             tier: canonical_tier(&tier),
             provider,
             weight,
+            instance: None,
+            supply_id: None,
             proto: EgressProto::Http,
             exit_ip: None,
         }
+    }
+
+    pub(crate) fn instance_id(&self) -> Option<NodeInstanceId> {
+        self.instance.as_ref().map(|instance| instance.id)
     }
 
     /// P2：标注出站协议（free_pool Registry／静态装配用）。

@@ -7,22 +7,22 @@
   "_platform": "x86_64-pc-windows-msvc",
   "_toolchain": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "_totals": {
-    "lines": 77.8974,
-    "regions": 77.9726,
-    "functions": 80.8789
+    "lines": 78.0507,
+    "regions": 78.088,
+    "functions": 81.0142
   },
   "_counts": {
     "lines": {
-      "count": 16437,
-      "covered": 12804
+      "count": 16570,
+      "covered": 12933
     },
     "regions": {
-      "count": 24810,
-      "covered": 19345
+      "count": 24968,
+      "covered": 19497
     },
     "functions": {
-      "count": 1684,
-      "covered": 1362
+      "count": 1696,
+      "covered": 1374
     }
   },
   "_files_count": 68,
@@ -173,9 +173,9 @@
       "functions": 88.23529411764706
     },
     "free_pool/registry.rs": {
-      "lines": 94.91525423728814,
-      "regions": 94.11764705882352,
-      "functions": 95.45454545454545
+      "lines": 95.04950495049506,
+      "regions": 94.21686746987952,
+      "functions": 95.55555555555556
     },
     "free_pool/schedule.rs": {
       "lines": 79.7752808988764,
@@ -198,14 +198,14 @@
       "functions": 100.0
     },
     "free_pool/worker.rs": {
-      "lines": 10.633946830265849,
-      "regions": 11.80371352785146,
-      "functions": 10.344827586206897
+      "lines": 8.958333333333334,
+      "regions": 9.76933514246947,
+      "functions": 7.142857142857142
     },
     "gateway/bandit.rs": {
-      "lines": 93.33333333333333,
-      "regions": 94.42231075697211,
-      "functions": 86.36363636363636
+      "lines": 93.19727891156462,
+      "regions": 94.3089430894309,
+      "functions": 85.0
     },
     "gateway/hooks.rs": {
       "lines": 53.94736842105263,
@@ -268,9 +268,9 @@
       "functions": 97.22222222222221
     },
     "model.rs": {
-      "lines": 100.0,
-      "regions": 100.0,
-      "functions": 100.0
+      "lines": 95.1219512195122,
+      "regions": 94.73684210526316,
+      "functions": 90.0
     },
     "net_connector.rs": {
       "lines": 100.0,
@@ -298,8 +298,8 @@
       "functions": 100.0
     },
     "router.rs": {
-      "lines": 96.34146341463415,
-      "regions": 92.43697478991596,
+      "lines": 96.29629629629629,
+      "regions": 91.66666666666666,
       "functions": 100.0
     },
     "router/buckets.rs": {
@@ -308,14 +308,14 @@
       "functions": 100.0
     },
     "router/health.rs": {
-      "lines": 94.11764705882352,
-      "regions": 94.5,
-      "functions": 90.9090909090909
+      "lines": 95.19999999999999,
+      "regions": 95.1923076923077,
+      "functions": 90.47619047619048
     },
     "router/node_mgmt.rs": {
-      "lines": 93.96551724137932,
-      "regions": 92.67734553775745,
-      "functions": 77.14285714285715
+      "lines": 95.48022598870058,
+      "regions": 94.18604651162791,
+      "functions": 83.33333333333334
     },
     "router/quarantine.rs": {
       "lines": 95.50561797752808,
@@ -323,9 +323,9 @@
       "functions": 93.75
     },
     "router/select.rs": {
-      "lines": 97.96954314720813,
-      "regions": 96.36963696369637,
-      "functions": 96.42857142857143
+      "lines": 98.31460674157304,
+      "regions": 96.35036496350365,
+      "functions": 100.0
     },
     "shutdown.rs": {
       "lines": 96.34146341463415,

@@ -27,9 +27,9 @@
 | `test_allocs.rs` | 0 | 仅测试构建使用的进程级分配计数器 | `Counting/ALLOCS` |
 | `gateway/mod.rs` | 45 | 数据面：鉴权/选路/转发/重试/计量/遥测/桥短路；Pingora 回调完成时显式结算，取消时由 context RAII guard 结算 | `SmartProxyGateway/should_reject_missing_api_key/resolve_bandit_context/status_for_auth_error` |
 | `connect.rs` | 28 | 可选标准 HTTP/1.1 CONNECT：authority 解析、鉴权、独立 listener、双向隧道 | `ConnectTarget/parse_connect_authority/ConnectServerApp` |
-| `router.rs` | 76 | 选路：加权/粘滞/隔离/原子替换/套利缩放/主动健康探测闸门 | `RouterEngine/NodeFilter/normalize_domain/ProbeFailureOutcome` |
+| `router.rs` | 81 | 选路：加权/粘滞/隔离/原子替换/套利缩放/主动健康探测闸门 | `RouterEngine/NodeFilter/normalize_domain/ProbeFailureOutcome` |
 | `model.rs` | 0 | 模型：节点/规格/上下文＋tier 归一 | `ProxyNode/canonical_tier/RoutingSpec/ProxyContext/EgressProto` |
-| `free_pool/mod.rs` | 85 | 免费第二线：抓取/两级质检/注册/熔断/合并 | `FreePoolWorker/Source/Verifier/FreeProto/is_routable_ip` |
+| `free_pool/mod.rs` | 87 | 免费第二线：抓取/两级质检/注册/熔断/合并 | `FreePoolWorker/Source/Verifier/FreeProto/is_routable_ip` |
 | `bandit.rs` | 18 | LinUCB d=4 选路＋分档遗忘＋免费风险溢价 | `forget_every_for_tier/cost_weight_for_tier/FREE_RISK_PREMIUM` |
 | `telemetry.rs` | 7 | 遥测：MPSC 批量 XADD＋幂等＋双丢弃计数 | `TelemetryPublisher/TelemetryWorker/TelemetryEvent` |
 | `circuit_breaker.rs` | 13 | 熔断：Stream 消费＋隔离＋目标合法性守卫 | `PassiveCircuitBreaker/parse_delta_message/valid_quarantine_target/quarantine_ttl_for_status` |
@@ -96,13 +96,15 @@
 | `router/select.rs` | 选路：候选过滤（tier/country/proto/隔离/主动健康）＋加权随机＋粘滞绑定 | `select_node_excluding/get_healthy_candidates_excluding/pick_weighted_streaming` |
 | `router/health.rs` | 主动健康探测回灌：阈值判定＋安全阀＋冷却＋免费池抽样 | `record_probe_failure/probe_candidates/sweep_active_health` |
 | `router/quarantine.rs` | 两级隔离表：归一 domain → ip → 到期时刻（零分配热路径） | `is_quarantined_normalized/set_quarantine` |
-| `router/node_mgmt.rs` | 控制面：增删节点＋厂商调权＋原子换池（含僵尸健康条目清理） | `add_node/remove_node/replace_vendor_nodes` |
+| `router/node_mgmt.rs` | 增删节点、调权、实例退役和 FreePool 发布 | `add_node/remove_node/publish_free_nodes` |
 | `router/buckets.rs` | 不可变主池及派生的 (tier, country, proto) 候选索引 | `RoutingSnapshot/bucket` |
 | `router/tests.rs` | `router` 的既有单测（原 `router.rs` 末尾 `mod tests` 迁出） | — |
 | `router/health_tests.rs` | 主动健康单测：阈值/安全阀/粘滞失效/冷却/抽样/并发 | — |
 
 R1 将主池和索引作为同一快照发布。一次选路尝试只借用一代，粘滞命中也从这一代
 取回节点；重试可见新一代。主动健康和域级隔离仍独立更新。
+R2 按节点实例回写主动健康；发布与回写校验共用写锁，选路不取该锁。
+FreePool 的人工禁用跨空轮次保留，直到重新启用或进程重启。
 
 ### 1.2 `free_pool` 内部子模块（OPT-R18 P2-1 第二批拆分）
 
@@ -261,10 +263,10 @@ Redis 7（6379）/ ClickHouse 24（8123）/ Prometheus 2.53（9090）/ Grafana 1
 | `test_allocs.rs` | 0 | Process-wide allocation counter for test builds | `Counting/ALLOCS` |
 | `gateway/mod.rs` | 45 | Data plane: auth/routing/forwarding/retry/metering/telemetry/bridge; settlement callback plus cancellation-safe context guard | `SmartProxyGateway/should_reject_missing_api_key/resolve_bandit_context/status_for_auth_error` |
 | `connect.rs` | 28 | Optional standard HTTP/1.1 CONNECT: authority parsing, auth, standalone listener, bidirectional tunnel | `ConnectTarget/parse_connect_authority/ConnectServerApp` |
-| `router.rs` | 76 | Routing: weighted/sticky/quarantine/atomic swap/arbitrage scaling/active-health gate | `RouterEngine/NodeFilter/normalize_domain/ProbeFailureOutcome` |
+| `router.rs` | 81 | Routing: weighted/sticky/quarantine/atomic swap/arbitrage scaling/active-health gate | `RouterEngine/NodeFilter/normalize_domain/ProbeFailureOutcome` |
 | `model.rs` | 0 | Models: node/spec/context + tier canonicalization | `ProxyNode/canonical_tier/RoutingSpec/ProxyContext/EgressProto` |
 | `startup_config.rs` | 6 | Startup configuration: typed preflight, Admin/Gateway/Metrics/CONNECT/Redis/TenantStore/API key parsing, non-Unicode rejection, and sanitized diagnostics | `StartupConfigInput/StartupConfig/parse_startup_config` |
-| `free_pool/mod.rs` | 85 | Free 2nd line: fetch/two-stage verify/registry/circuit-break/merge | `FreePoolWorker/Source/Verifier/FreeProto/is_routable_ip` |
+| `free_pool/mod.rs` | 87 | Free 2nd line: fetch/two-stage verify/registry/circuit-break/merge | `FreePoolWorker/Source/Verifier/FreeProto/is_routable_ip` |
 | `bandit.rs` | 18 | LinUCB d=4 routing + per-tier forgetting + free risk premium | `forget_every_for_tier/cost_weight_for_tier/FREE_RISK_PREMIUM` |
 | `telemetry.rs` | 7 | Telemetry: MPSC batched XADD + idempotency + dual drop counters | `TelemetryPublisher/TelemetryWorker/TelemetryEvent` |
 | `circuit_breaker.rs` | 13 | Breaker: stream consume + quarantine + target-validity guard | `PassiveCircuitBreaker/parse_delta_message/valid_quarantine_target/quarantine_ttl_for_status` |
@@ -333,7 +335,7 @@ into the `router.rs` row above**.
 | `router/select.rs` | Selection: candidate filtering (tier/country/proto/quarantine/active health) + weighted random + sticky binding | `select_node_excluding/get_healthy_candidates_excluding/pick_weighted_streaming` |
 | `router/health.rs` | Active-health probe feedback: threshold decision + safety valve + cooldown + free-pool sampling | `record_probe_failure/probe_candidates/sweep_active_health` |
 | `router/quarantine.rs` | Two-level quarantine table: normalized domain → ip → expiry (zero-allocation hot path) | `is_quarantined_normalized/set_quarantine` |
-| `router/node_mgmt.rs` | Control plane: add/remove node + vendor reweight + atomic pool swap (incl. zombie health cleanup) | `add_node/remove_node/replace_vendor_nodes` |
+| `router/node_mgmt.rs` | Node management, weight policy, instance retirement and FreePool publication | `add_node/remove_node/publish_free_nodes` |
 | `router/buckets.rs` | Immutable node pool and derived (tier, country, proto) candidate index | `RoutingSnapshot/bucket` |
 | `router/tests.rs` | `router`'s existing unit tests (moved out of `router.rs`'s trailing `mod tests`) | — |
 | `router/health_tests.rs` | Active-health unit tests: threshold/safety valve/sticky invalidation/cooldown/sampling/concurrency | — |
@@ -341,6 +343,9 @@ into the `router.rs` row above**.
 R1 publishes the pool and index in one snapshot. Each selection attempt borrows
 one generation, including sticky lookup; a retry may see a newer generation.
 Active health and per-domain quarantine remain independently updated.
+R2 scopes probe feedback to a node instance and serializes validation and writes
+with publication. Selection does not take this lock. Manual free-group disable
+survives empty refreshes until explicit re-enable or process restart.
 
 ### 1.2 `free_pool` internal submodules (OPT-R18 P2-1, second batch)
 

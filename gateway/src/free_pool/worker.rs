@@ -566,21 +566,8 @@ impl FreePoolWorker {
         require_elite: bool,
     ) {
         let now = Instant::now();
-        let mut snap = registry.snapshot(now, require_elite);
-        // NEXT-B6：合并时应用审计因子（存量快照权重是复检健康值；因子表在 Router 侧，
-        // 跨 tick 持久；下限语义沿 Q5：factor<=0 摘除，>0 保底 1）。
-        for n in &mut snap {
-            let f = router.free_factor(&n.provider, &n.country);
-            if (f - 1.0).abs() > f64::EPSILON {
-                n.weight = if f <= 0.0 {
-                    0
-                } else {
-                    ((n.weight as f64 * f).round() as u32).max(1)
-                };
-            }
-        }
+        let snap = registry.snapshot(now, require_elite);
         let published = snap.len() as u64;
-        let positive = snap.iter().filter(|node| node.weight > 0).count() as u64;
         // OPT-R18 P2-3：供给 SLO —— 出口多样性 + 年龄中位数。
         //
         // 为什么在这里算而不是在 metrics 里算：出口身份来自 `ProxyNode`
@@ -610,7 +597,7 @@ impl FreePoolWorker {
         metrics.set_free_pool_nodes_proto("http", http);
         metrics.set_free_pool_nodes_proto("socks5", s5);
         metrics.set_free_pool_nodes_proto("socks4", s4);
-        router.replace_vendor_nodes("free-", snap);
+        let positive = router.publish_free_nodes(snap);
         metrics.record_free_pool_publication(registry.len() as u64, published, positive);
     }
 

@@ -2043,6 +2043,87 @@ async fn worker_merge_pushes_snapshot_to_router() {
     assert_eq!(result.positive_weight_nodes, Some(0));
 }
 
+#[test]
+fn r2_worker_republishes_probe_identity_and_respects_manual_disable() {
+    use crate::{
+        metrics::MetricsRegistry,
+        router::{ProbeFailureOutcome, RouterEngine},
+    };
+    use std::sync::Arc;
+
+    let router = Arc::new(RouterEngine::new(vec![]));
+    let metrics = Arc::new(MetricsRegistry::new());
+    let mut registry = Registry::new(Duration::from_secs(1800));
+    registry.upsert_full(
+        &raw("10.0.0.1", "a"),
+        50,
+        AnonLevel::Elite,
+        None,
+        Instant::now(),
+    );
+
+    FreePoolWorker::merge_once(&router, &metrics, &registry, false);
+    let probe = router
+        .probe_candidates(100)
+        .pop()
+        .expect("published candidate");
+    assert_eq!(
+        router.record_probe_failure(&probe),
+        ProbeFailureOutcome::BelowThreshold
+    );
+    FreePoolWorker::merge_once(&router, &metrics, &registry, false);
+    let republished = router
+        .get_node_by_addr(&probe.addr)
+        .expect("republished node");
+    assert_eq!(router.probe_consecutive_failures(&republished), 1);
+    assert!(router.record_probe_success(&probe));
+
+    router.adjust_vendor_weight(&probe.provider, &probe.country, 0);
+    router.scale_vendor_weights(&probe.provider, &probe.country, 0.5);
+    let empty = Registry::new(Duration::from_secs(1800));
+    FreePoolWorker::merge_once(&router, &metrics, &empty, false);
+    assert!(router.snapshot_all().is_empty());
+    FreePoolWorker::merge_once(&router, &metrics, &registry, false);
+    assert!(router.probe_candidates(100).is_empty());
+    assert_eq!(metrics.free_pool_snapshot().positive_weight_nodes, Some(0));
+
+    router.adjust_vendor_weight(&probe.provider, &probe.country, 40);
+    FreePoolWorker::merge_once(&router, &metrics, &registry, false);
+    assert_eq!(metrics.free_pool_snapshot().positive_weight_nodes, Some(1));
+    assert_eq!(
+        router.record_probe_failure(&probe),
+        ProbeFailureOutcome::NodeGone
+    );
+}
+
+#[test]
+fn r2_recreated_registry_entry_invalidates_pending_feedback() {
+    use crate::{
+        metrics::MetricsRegistry,
+        router::{ProbeFailureOutcome, RouterEngine},
+    };
+    use std::sync::Arc;
+
+    let router = Arc::new(RouterEngine::new(vec![]));
+    let metrics = Arc::new(MetricsRegistry::new());
+    let mut registry = Registry::new(Duration::from_secs(1800));
+    let raw = raw("10.0.0.1", "a");
+    let now = Instant::now();
+    registry.upsert_full(&raw, 50, AnonLevel::Elite, None, now);
+    FreePoolWorker::merge_once(&router, &metrics, &registry, false);
+    let probe = router.probe_candidates(100).pop().expect("old probe");
+    registry
+        .entries
+        .remove(&probe.addr)
+        .expect("evicted old entry");
+    registry.upsert_full(&raw, 50, AnonLevel::Elite, None, now);
+    FreePoolWorker::merge_once(&router, &metrics, &registry, false);
+    assert_eq!(
+        router.record_probe_failure(&probe),
+        ProbeFailureOutcome::NodeGone
+    );
+}
+
 // ---------------------------------------------------------------------
 // OPT-R18 P2-3：供给 SLO（出口多样性 / 年龄中位数）
 // ---------------------------------------------------------------------

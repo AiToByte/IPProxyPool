@@ -14,7 +14,6 @@
 use super::*;
 use crate::model::ProxyNode;
 
-use std::collections::HashSet;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
@@ -43,16 +42,23 @@ impl RouterEngine {
     /// ③ gauge 与真实状态漂移，排障时指标显示 0。
     ///
     /// 处置：**删除派生状态**——热路径直接查表（表即真相）。
-    pub(crate) fn is_active_unhealthy(&self, addr: &str, now: Instant) -> bool {
-        self.active_health
-            .get(addr)
-            .is_some_and(|st| st.unhealthy_until.is_some_and(|until| until > now))
+    pub(crate) fn is_active_unhealthy(&self, node: &ProxyNode, now: Instant) -> bool {
+        let Some(instance) = node.instance.as_ref() else {
+            return false;
+        };
+        let unhealthy = self
+            .active_health
+            .get(&instance.id)
+            .is_some_and(|st| st.unhealthy_until.is_some_and(|until| until > now));
+        // Consult the flag after the lookup, including when the row was pruned.
+        unhealthy || instance.blocked_after_retirement.load(Ordering::Acquire)
     }
 
     /// 当前处于主动健康摘除状态的节点数（**全表精确扫描**）。
     ///
     /// 只在探针每 tick 结束时调用一次，**不在数据面热路径**。
     pub fn active_unhealthy_len(&self) -> usize {
+        let _guard = self.write_lock.lock();
         let now = Instant::now();
         self.active_health
             .iter()
@@ -61,9 +67,9 @@ impl RouterEngine {
     }
 
     /// 节点的连续失败次数（从未失败过则为 0）。
-    pub fn probe_consecutive_failures(&self, addr: &str) -> u32 {
-        self.active_health
-            .get(addr)
+    pub fn probe_consecutive_failures(&self, node: &ProxyNode) -> u32 {
+        node.instance_id()
+            .and_then(|id| self.active_health.get(&id))
             .map_or(0, |st| st.value().consecutive_failures)
     }
 
@@ -84,7 +90,7 @@ impl RouterEngine {
                 continue;
             }
             eligible += 1;
-            if self.is_active_unhealthy(&n.addr, now) {
+            if self.is_active_unhealthy(n, now) {
                 unhealthy += 1;
             }
         }
@@ -132,17 +138,9 @@ impl RouterEngine {
         out
     }
 
-    /// 清扫主动健康表。
-    ///
-    /// 两件事：
-    /// ① **僵尸清理**——节点已不在池中（被删或被换池）⇒ 整条删除；
-    /// ② **到期清理**——冷却已过的条目清掉摘除标记（节点重新变为可用）。
-    ///
-    /// 连续失败次数**保留**：冷却到期后若再失败，应当**立即**重新摘除，
-    /// 而不是重新累计阈值（否则一个持续不稳定的节点会在"摘除—放行—再摘"之间
-    /// 反复横跳，每一轮都要重新失败三次）。
+    /// Expire cooldowns without clearing failure history. Publication prunes retired IDs.
     pub fn sweep_active_health(&self) {
-        self.prune_active_health_orphans();
+        let _guard = self.write_lock.lock();
         let now = Instant::now();
         for mut e in self.active_health.iter_mut() {
             if e.value().unhealthy_until.is_some_and(|u| u <= now) {
@@ -151,22 +149,13 @@ impl RouterEngine {
         }
     }
 
-    /// 删除池中已不存在（僵尸）的健康条目。
-    ///
-    /// 池替换（`reload_nodes` / `remove_node` / `replace_vendor_nodes`）后调用，
-    /// 否则被删节点的健康记录会一直占着表。
-    pub(crate) fn prune_active_health_orphans(&self) {
-        let guard = self.snapshot.load();
-        let live: HashSet<&str> = guard.nodes().iter().map(|n| n.addr.as_str()).collect();
-        self.active_health
-            .retain(|addr, _| live.contains(addr.as_str()));
-    }
-
-    /// 探测成功：清掉该节点的健康记录。
-    ///
-    /// 返回是否此前存在记录（调用方据此区分「这是恢复」与「本来就健康」）。
-    pub fn record_probe_success(&self, addr: &str) -> bool {
-        self.active_health.remove(addr).is_some()
+    /// Clear health only for the still-eligible instance that ran the probe.
+    pub fn record_probe_success(&self, node: &ProxyNode) -> bool {
+        let _guard = self.write_lock.lock();
+        let snapshot = self.snapshot.load();
+        node.instance_id()
+            .filter(|id| snapshot.contains_probe_instance(*id))
+            .is_some_and(|id| self.active_health.remove(&id).is_some())
     }
 
     /// 探测失败：累计连续失败次数，达阈值则摘除该节点。
@@ -177,25 +166,23 @@ impl RouterEngine {
     /// 落状态构成一次原子操作。若两个线程各自读计数再各自落状态，它们可能同时
     /// 通过"还剩一个"的检查而一起被摘 ⇒ 安全阀形同虚设 ⇒ 全池 503。
     /// 摘除是低频事件（每节点每冷却周期至多一次），用一把锁换原子性代价可忽略。
-    pub fn record_probe_failure(&self, addr: &str) -> ProbeFailureOutcome {
+    pub fn record_probe_failure(&self, node: &ProxyNode) -> ProbeFailureOutcome {
+        // Validation, the safety valve and mutation are atomic against publication.
+        let _guard = self.write_lock.lock();
         let now = Instant::now();
-        let _guard = self.probe_mark_lock.lock();
-
-        // 探测期间节点已被删除或权重归零 ⇒ 不落任何健康状态。
         let snapshot = self.snapshot.load();
-        if !snapshot
-            .nodes()
-            .iter()
-            .any(|n| n.addr == addr && n.weight > 0)
-        {
+        let Some(id) = node
+            .instance_id()
+            .filter(|id| snapshot.contains_probe_instance(*id))
+        else {
             return ProbeFailureOutcome::NodeGone;
-        }
+        };
 
         let cooldown = self.probe_unhealthy_cooldown;
 
         // 已在摘除中 ⇒ 只刷新冷却截止时间。
-        if self.is_active_unhealthy(addr, now) {
-            if let Some(mut e) = self.active_health.get_mut(addr) {
+        if self.is_active_unhealthy(node, now) {
+            if let Some(mut e) = self.active_health.get_mut(&id) {
                 e.value_mut().unhealthy_until = Some(now + cooldown);
             }
             return ProbeFailureOutcome::RefreshedUnhealthy;
@@ -203,7 +190,7 @@ impl RouterEngine {
 
         // 未达阈值：只累计失败次数。
         let failures = {
-            let mut e = self.active_health.entry(addr.to_string()).or_default();
+            let mut e = self.active_health.entry(id).or_default();
             e.consecutive_failures = e.consecutive_failures.saturating_add(1);
             e.consecutive_failures
         };
@@ -218,12 +205,13 @@ impl RouterEngine {
             return ProbeFailureOutcome::SuppressedLastNode;
         }
 
-        if let Some(mut e) = self.active_health.get_mut(addr) {
+        if let Some(mut e) = self.active_health.get_mut(&id) {
             e.value_mut().unhealthy_until = Some(now + cooldown);
         }
         // 粘滞会话必须一并失效：否则被摘节点仍会被会话绑定钉住继续接流量
         // （"已摘除却仍在发流量"的漏网路径）。
-        self.session_store.retain(|_, (node, _)| node.addr != addr);
+        self.session_store
+            .retain(|_, (bound, _)| bound.instance_id() != Some(id));
         ProbeFailureOutcome::MarkedUnhealthy
     }
 }

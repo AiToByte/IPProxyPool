@@ -1,8 +1,11 @@
 //! Immutable routing generation and its derived candidate index.
 
 use super::{scale_key, RouterEngine};
-use crate::model::{EgressProto, ProxyNode};
-use std::{collections::HashMap, sync::Arc};
+use crate::model::{EgressProto, NodeInstanceId, ProxyNode};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 #[derive(Hash, PartialEq, Eq)]
 struct BucketKey {
@@ -27,18 +30,29 @@ impl BucketKey {
 pub(super) struct RoutingSnapshot {
     nodes: Vec<Arc<ProxyNode>>,
     buckets: HashMap<BucketKey, Vec<Arc<ProxyNode>>>,
+    probe_instances: HashSet<NodeInstanceId>,
 }
 
 impl RoutingSnapshot {
     pub(super) fn new(nodes: Vec<Arc<ProxyNode>>) -> Self {
         let mut buckets: HashMap<_, Vec<_>> = HashMap::new();
+        let mut probe_instances = HashSet::new();
         for node in nodes.iter().filter(|n| n.weight > 0) {
+            probe_instances.extend(node.instance_id());
             buckets
                 .entry(BucketKey::new(&node.tier, &node.country, node.proto))
                 .or_default()
                 .push(Arc::clone(node));
         }
-        Self { nodes, buckets }
+        Self {
+            nodes,
+            buckets,
+            probe_instances,
+        }
+    }
+
+    pub(super) fn contains_probe_instance(&self, id: NodeInstanceId) -> bool {
+        self.probe_instances.contains(&id)
     }
 
     pub(super) fn nodes(&self) -> &[Arc<ProxyNode>] {

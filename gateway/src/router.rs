@@ -5,7 +5,7 @@
 //! `snapshot_all` 导出全量快照（供网关臂表修剪用），三者皆为长稳运行防内存泄漏之用。
 
 use crate::janitor;
-use crate::model::ProxyNode;
+use crate::model::{NodeInstanceId, ProxyNode};
 use arc_swap::ArcSwap;
 use dashmap::{DashMap, DashSet};
 use parking_lot::Mutex;
@@ -119,7 +119,7 @@ pub enum ProbeFailureOutcome {
     RefreshedUnhealthy,
     /// 安全阀阻止摘除：再摘一个就没有 `weight>0` 节点可用了。
     SuppressedLastNode,
-    /// 探测期间节点已被删除或权重归零，不落健康状态。
+    /// 探测实例已被替换、删除或禁用，不落健康状态。
     NodeGone,
 }
 
@@ -136,7 +136,7 @@ pub struct RouterEngine {
     /// One publication for the nodes and all their static indexes. Dynamic
     /// health, quarantine and session state stay outside this generation.
     snapshot: ArcSwap<buckets::RoutingSnapshot>,
-    /// 步骤 52：**所有池写入**的串行化锁。
+    /// Serializes pool publication and probe result validation + mutation.
     ///
     /// # 为什么必须有
     ///
@@ -188,27 +188,16 @@ pub struct RouterEngine {
     /// NEXT-B6：免费套利因子表（(provider, country小写)→factor；`merge_once` 应用，
     /// 审计 scale 不再被下轮合并覆盖；缺省 1.0；键空间随池多样性有界）。
     free_scale: DashMap<(String, String), f64>,
+    /// Process-local manual free-group disable, including across empty refreshes.
+    disabled_free_groups: DashSet<(String, String)>,
     /// GW-6 自动调权：付费节点基准权重（addr → boost 前的原始权重），供
     /// 免费池干旱时上调付费权重、恢复后还原。仅记录非 free provider 节点。
     paid_base_weight: DashMap<String, u32>,
     /// SLA 摘除状态独立于当前权重，便于恢复 SLA 自动摘除而不复活手动禁用节点。
     sla_derated_nodes: DashSet<String>,
-    /// 步骤 54：主动健康摘除表（addr → 连续失败/冷却截止）。
-    ///
-    /// 与域级 `quarantine_map` **刻意分离**：后者是"某目标域对该出口熔断"，
-    /// 有 TTL 且由真实流量/PubSub 写入；本表是"探针认为节点整体不可用"，
-    /// 不依赖目标域，也不写 Redis。两者在 `matches` 中都要过。
-    active_health: DashMap<String, ActiveHealthState>,
-    /// 主动健康「摘除判定」的串行锁。
-    ///
-    /// 安全阀要读一个**跨条目**的事实（"当前有多少节点被摘除"），并与随后的
-    /// 落状态构成原子操作。若各线程各自读计数再各自落状态，两个节点可能同时
-    /// 通过"还剩一个"的检查而一起被摘——安全阀形同虚设。摘除是低频事件
-    /// （每节点每冷却周期至多一次），用一把锁换判定与写入的原子性，代价可忽略。
-    ///
-    /// 与 `write_lock` 的分工：`write_lock` 保护池快照（增删/调权），本锁只保护
-    /// 健康表的判定+写入；两者**不同时持有**，故无锁序问题。
-    probe_mark_lock: Mutex<()>,
+    /// Active health follows the node instance; domain/IP quarantine is independent.
+    /// Writes and the last-node safety check hold `write_lock`, reads do not.
+    active_health: DashMap<NodeInstanceId, ActiveHealthState>,
     /// 免费池探测的轮转游标（见 [`Self::probe_candidates`]）。
     ///
     /// 用游标而不是随机抽样：随机不保证覆盖，小池可能连续多轮抽不到尾部节点，
@@ -296,17 +285,20 @@ impl RouterEngine {
         probe_failure_threshold: u32,
         probe_unhealthy_cooldown_secs: u64,
     ) -> Self {
-        let nodes = initial_nodes.into_iter().map(Arc::new).collect();
+        let nodes = initial_nodes
+            .into_iter()
+            .map(node_mgmt::new_instance)
+            .collect();
         Self {
             snapshot: ArcSwap::from_pointee(buckets::RoutingSnapshot::new(nodes)),
             write_lock: Mutex::new(()),
             session_store: DashMap::new(),
             quarantine_map: DashMap::new(),
             free_scale: DashMap::new(),
+            disabled_free_groups: DashSet::new(),
             paid_base_weight: DashMap::new(),
             sla_derated_nodes: DashSet::new(),
             active_health: DashMap::new(),
-            probe_mark_lock: Mutex::new(()),
             probe_cursor: AtomicUsize::new(0),
             probe_failure_threshold,
             probe_unhealthy_cooldown: Duration::from_secs(probe_unhealthy_cooldown_secs),

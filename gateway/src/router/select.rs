@@ -49,7 +49,7 @@ impl RouterEngine {
         // 步骤 54：主动健康摘除（探针判定节点整体不可用，与域级隔离无关）。
         // 必须在选路侧过这一关——否则摘除只影响指标与探测，数据面照旧发流量。
         // 查表而非计数器（见 `health::is_active_unhealthy` 的"为什么没有计数器"）。
-        if self.is_active_unhealthy(&node.addr, now) {
+        if self.is_active_unhealthy(node, now) {
             return false;
         }
         true
@@ -167,12 +167,12 @@ impl RouterEngine {
         {
             return None;
         }
-        // A binding identifies an address. Only the current generation can
-        // supply its metadata (including protocol, credentials and exit IP).
+        // An existing binding survives same-instance metadata updates only.
+        let id = bound.instance_id()?;
         snapshot
             .nodes()
             .iter()
-            .find(|node| node.addr == bound.addr)
+            .find(|node| node.instance_id() == Some(id))
             .filter(|node| self.matches(node, spec, now))
             .cloned()
     }

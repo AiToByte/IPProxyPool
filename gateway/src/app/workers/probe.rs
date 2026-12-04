@@ -139,7 +139,7 @@ pub(in crate::app) fn start_prober(
                                     // 恢复是状态迁移，值得一条 info（低频、可追溯）；
                                     // 常规成功只打 debug，避免每轮数百行。
                                     if probe_health_enabled
-                                        && probe_router.record_probe_success(&node.addr)
+                                        && probe_router.record_probe_success(&node)
                                     {
                                         log::info!(
                                             "[Prober] {}:{} recovered -> active-healthy",
@@ -160,7 +160,7 @@ pub(in crate::app) fn start_prober(
                                     // 备源对代理出口返回 403/5xx 不代表节点传输层已死；
                                     // 把它当失败会制造大面积误摘。
                                     if probe_health_enabled
-                                        && probe_router.record_probe_success(&node.addr)
+                                        && probe_router.record_probe_success(&node)
                                     {
                                         log::info!(
                                             "[Prober] {}:{} recovered -> active-healthy (degraded)",
@@ -191,7 +191,7 @@ pub(in crate::app) fn start_prober(
                                     }
                                     probe_metrics.note_active_probe_result("dead");
                                     if probe_health_enabled {
-                                        match probe_router.record_probe_failure(&node.addr) {
+                                        match probe_router.record_probe_failure(&node) {
                                             // 摘除/刷新/安全阀抑制都是**状态迁移**，
                                             // 低频且必须可追溯——不论付费/免费都 warn。
                                             ProbeFailureOutcome::MarkedUnhealthy => log::warn!(
@@ -215,7 +215,7 @@ pub(in crate::app) fn start_prober(
                                             // 未达阈值属常态噪声：付费节点 warn，免费节点 debug。
                                             ProbeFailureOutcome::BelowThreshold => {
                                                 let failures = probe_router
-                                                    .probe_consecutive_failures(&node.addr);
+                                                    .probe_consecutive_failures(&node);
                                                 if free {
                                                     log::debug!(
                                                         "[Prober] {}:{} dead ({failures}/{probe_failure_threshold}): {error}",
@@ -231,7 +231,7 @@ pub(in crate::app) fn start_prober(
                                                 }
                                             }
                                             ProbeFailureOutcome::NodeGone => log::debug!(
-                                                "[Prober] {}:{} removed/derated during probe: {error}",
+                                                "[Prober] {}:{} replaced, removed or disabled during probe: {error}",
                                                 node.ip,
                                                 node.port
                                             ),

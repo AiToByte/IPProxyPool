@@ -10,6 +10,7 @@
 //! 截断，并保留 Elite 地址（它们是稀缺品，不该被截断丢掉）。
 
 use super::*;
+use crate::model::NodeInstanceId;
 
 /// 免费线池权重上限（vs 付费 60~100，加权混合中占少数；bandit free cost 0 不再叠加）。
 /// v2：10 为非 trusted 上限，实际权重由 Health 连续映射 1..=上限。
@@ -170,7 +171,11 @@ impl Registry {
         now: Instant,
     ) -> usize {
         let addr = format!("{}:{}", raw.ip, raw.port);
-        if let Some(e) = self.entries.get_mut(&addr) {
+        if let Some(e) = self
+            .entries
+            .get_mut(&addr)
+            .filter(|entry| entry.expires_at > now && entry.node.proto == egress_of(raw.proto))
+        {
             e.expires_at = now + self.ttl;
             e.health.note_success(fwd_latency_ms);
             e.health.anon = anon;
@@ -205,6 +210,10 @@ impl Registry {
         )
         .with_proto(egress_of(raw.proto))
         .with_exit_ip(exit_ip);
+        let node = ProxyNode {
+            supply_id: Some(NodeInstanceId::fresh()),
+            ..node
+        };
         self.entries.insert(
             addr,
             Entry {
