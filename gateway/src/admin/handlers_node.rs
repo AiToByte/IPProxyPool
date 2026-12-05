@@ -223,7 +223,8 @@ pub(super) async fn delete_node_handler(
     responses(
         (status = 200, description = "权重已更新", body = NodeView),
         (status = 404, description = "节点不存在", body = ErrorResponse),
-        (status = 400, description = "请求体非法", body = ErrorResponse)
+        (status = 400, description = "请求体非法", body = ErrorResponse),
+        (status = 500, description = "持久化或应用失败，返回通用错误摘要", body = ErrorResponse)
     )
 )]
 pub(super) async fn patch_node_weight_handler(

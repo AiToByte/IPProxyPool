@@ -57,12 +57,10 @@ async fn assert_persist_failure_does_not_publish(method: &str, path: &str, body:
         StatusCode::INTERNAL_SERVER_ERROR,
         "{method} {path}: {error}"
     );
-    assert_eq!(error["code"], 500);
-    assert!(
-        error["error"].as_str().is_some_and(
-            |message| message.starts_with("node registry persistence failed: atomic rename ")
-        ),
-        "expected a persistence error: {error}"
+    assert_eq!(
+        error,
+        serde_json::json!({"error": "Internal server error", "code": 500}),
+        "client response must not include persistence details"
     );
     assert_eq!(
         engine.snapshot_generation(),

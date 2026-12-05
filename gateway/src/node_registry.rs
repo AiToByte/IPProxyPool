@@ -886,7 +886,10 @@ mod tests {
             .add(node("203.0.113.10", 8080), |_| Ok(()))
             .await
             .expect_err("persist must fail");
-        assert!(matches!(err, RegistryError::Persist(_)));
+        assert!(
+            matches!(&err, RegistryError::Persist(message) if message.starts_with("atomic rename ")),
+            "expected a persistence failure at atomic rename: {err}"
+        );
         assert!(reg.is_empty(), "memory must not change when disk fails");
         let _ = fs::remove_dir_all(&path);
         cleanup(&path);

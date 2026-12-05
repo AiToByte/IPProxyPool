@@ -51,19 +51,18 @@ pub type ApiError = (StatusCode, Json<ErrorResponse>);
 /// - `NotFound` → 404
 /// - `Persist` / `Apply` → 500（落盘/应用失败；不谎报成功）
 ///
-/// 500 额外 `error!` 留完整原因（含文件路径），响应体仍只给用户可读摘要。
+/// 内部错误的失败阶段和文件路径只写服务端日志，不进入响应体。
 pub(super) fn registry_error_response(e: RegistryError) -> ApiError {
     use RegistryError::*;
-    let status = match &e {
-        Validation(_) => StatusCode::BAD_REQUEST,
-        Duplicate(_) => StatusCode::CONFLICT,
-        NotFound(_) => StatusCode::NOT_FOUND,
-        Persist(_) | Apply(_) => StatusCode::INTERNAL_SERVER_ERROR,
-    };
-    if status == StatusCode::INTERNAL_SERVER_ERROR {
-        log::error!("[Admin] node registry error: {e}");
+    match &e {
+        Validation(_) => error_response(StatusCode::BAD_REQUEST, e.to_string()),
+        Duplicate(_) => error_response(StatusCode::CONFLICT, e.to_string()),
+        NotFound(_) => error_response(StatusCode::NOT_FOUND, e.to_string()),
+        Persist(_) | Apply(_) => {
+            log::error!("[Admin] node registry error: {e}");
+            error_response(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error")
+        }
     }
-    error_response(status, e.to_string())
 }
 
 /// 健康检查响应。
