@@ -45,7 +45,7 @@
 | `geo.rs` | 4 | 画像：GeoIP 查询＋mismatch 判定（无库 Disabled） | `GeoDb/geo_verdict/GeoVerdict` |
 | `socks_bridge.rs` | 8 | SOCKS 翻译桥：显式 socks 请求出站＋hop 过滤＋body 上限 | `SocksBridge/BridgeRequest/BridgeResponse` |
 | `socks_handshake.rs` | 12 | 握手：RFC1928/1929＋SOCKS4/4a＋greeting-only | `establish/greet_only` |
-| `admin/mod.rs` | 25 | Admin REST 面：:9092 独立服务；公开 `/livez`/`/readyz` 探针；`/api/v1/*` 统一认证；tenant balance/active mutation 接入 drain admission | `AdminState/router/RuntimeHealthState` |
+| `admin/mod.rs` | 28 | Admin REST 面：:9092 独立服务；公开 `/livez`/`/readyz` 探针；`/api/v1/*` 统一认证；tenant balance/active mutation 接入 drain admission | `AdminState/router/RuntimeHealthState` |
 | `node_registry.rs` | 14 | 控制面节点注册表：运行时增删＋原子持久化（进程重启不丢） | `NodeRegistry/is_free_provider/path_from_env/RegistryError` |
 | `janitor.rs` | 3 | 淘汰计数助手：四处 sweep 共用一份「淘汰并报数」逻辑 | `removed_count` |
 | `redis_shard.rs` | 9 | Redis Stream 分片预留（默认 1 分片＝行为逐字节不变） | `RedisStreamSharder/TELEMETRY_STREAM_BASE` |
@@ -216,7 +216,8 @@ GeoIP / 免费线漏斗）。**段序即输出序**，调整会改变抓取端�
 | `admin/handlers_node.rs` | 节点：列举/新增/详情/删除/调权/隔离/解隔离 | `list_nodes_handler/add_node_handler/patch_node_weight_handler/post_node_quarantine_handler` |
 | `admin/handlers_tenant.rs` | 租户：列举/详情/余额/启停 | `list_tenants_handler/get_tenant_handler/patch_tenant_balance_handler` |
 | `admin/handlers_ops.rs` | 运维面：健康、OpenAPI、免费池看板、断路器 | `health_handler/openapi_handler/list_free_pool_summary_handler/get_circuit_handler` |
-| `admin/tests.rs` | `admin` 的全部单测（原文件后半段） | — |
+| `admin/tests.rs` | Admin 主测试模块及共享夹具 | — |
+| `admin/tests/node_persistence.rs` | 节点目录落盘失败时不发布路由的回归 | — |
 
 **为什么按"资源"切处理器而不是按 HTTP 方法切**：读者查"删除节点会发生什么"时，
 需要一次看到 `delete_node_handler` 与相邻的 `delete_node_quarantine_handler`——它们
@@ -282,7 +283,7 @@ Redis 7（6379）/ ClickHouse 24（8123）/ Prometheus 2.53（9090）/ Grafana 1
 | `geo.rs` | 4 | Profiling: GeoIP lookup + mismatch verdict (Disabled w/o DB) | `GeoDb/geo_verdict/GeoVerdict` |
 | `socks_bridge.rs` | 8 | SOCKS egress bridge: explicit-socks requests + hop filter + body cap | `SocksBridge/BridgeRequest/BridgeResponse` |
 | `socks_handshake.rs` | 12 | Handshake: RFC1928/1929 + SOCKS4/4a + greeting-only | `establish/greet_only` |
-| `admin/mod.rs` | 25 | Admin REST surface: standalone :9092, public `/livez`/`/readyz` probes, `/api/v1/*` authentication, tenant balance/active writes join drain admission | `AdminState/router/RuntimeHealthState` |
+| `admin/mod.rs` | 28 | Admin REST surface: standalone :9092, public `/livez`/`/readyz` probes, `/api/v1/*` authentication, tenant balance/active writes join drain admission | `AdminState/router/RuntimeHealthState` |
 | `node_registry.rs` | 14 | Control-plane node registry: runtime add/remove + atomic persistence (survives restart) | `NodeRegistry/is_free_provider/path_from_env/RegistryError` |
 | `janitor.rs` | 3 | Eviction-count helper: one shared "evict and report" path for four sweeps | `removed_count` |
 | `redis_shard.rs` | 9 | Redis Stream sharding scaffold (1 shard by default = byte-identical behaviour) | `RedisStreamSharder/TELEMETRY_STREAM_BASE` |
@@ -471,7 +472,8 @@ The Admin module used to be 1791 lines with route registration, middleware, and 
 | `admin/handlers_node.rs` | Nodes: list/add/detail/delete/reweight/quarantine/unquarantine | `list_nodes_handler/add_node_handler/patch_node_weight_handler/post_node_quarantine_handler` |
 | `admin/handlers_tenant.rs` | Tenants: list/detail/balance/active | `list_tenants_handler/get_tenant_handler/patch_tenant_balance_handler` |
 | `admin/handlers_ops.rs` | Ops surface: health, OpenAPI, free-pool dashboard, circuit breaker | `health_handler/openapi_handler/list_free_pool_summary_handler/get_circuit_handler` |
-| `admin/tests.rs` | All `admin` unit tests (moved out of the old file) | — |
+| `admin/tests.rs` | Main Admin test module and shared fixtures | — |
+| `admin/tests/node_persistence.rs` | Regression tests for unchanged routing after node catalog persistence fails | — |
 
 **Why handlers are split by resource, not by HTTP method**: someone asking "what happens
 when I delete a node" needs to see `delete_node_handler` next to

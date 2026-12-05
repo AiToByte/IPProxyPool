@@ -353,6 +353,14 @@ fn pick_weighted(candidates: &[Arc<ProxyNode>], rng: &mut impl Rng) -> Option<Ar
 }
 
 #[cfg(test)]
+impl RouterEngine {
+    /// Observe the current committed generation without publishing a snapshot.
+    pub(crate) fn snapshot_generation(&self) -> u64 {
+        self.snapshot.load().generation
+    }
+}
+
+#[cfg(test)]
 mod health_tests;
 
 #[cfg(test)]

@@ -942,3 +942,5 @@ async fn tenant_mutations_are_rejected_after_drain_while_reads_remain_available(
         StatusCode::OK
     );
 }
+
+mod node_persistence;
