@@ -5,10 +5,12 @@
 //! 写入 Registry → 把存活节点合并进 `RouterEngine`（免费档权重见
 //! `FREE_POOL_WEIGHT`，永远远低于付费线，避免免费淹没付费）。
 
-use super::merge::merge_candidates;
+use super::evidence::{PublicationEvidence, LOG_TARGET};
+use super::merge::{merge_candidates, MergedCandidate};
 use super::registry::{baseline_bases, intake_cap_limit};
 use super::schedule::{FeedRunner, SourceRuntime, MAX_FEED_FETCHES};
 use super::*;
+use crate::telemetry::TelemetryEvent;
 
 /// Worker 配置（main 从 env 组装；默认值见计划 §2 Env 总表）。
 #[derive(Debug, Clone)]
@@ -63,22 +65,33 @@ pub const DEFAULT_GITHUB_URL: &str = "https://raw.githubusercontent.com/clarketm
 pub const DEFAULT_URI_URL: &str = "";
 pub const DEFAULT_FULL_CHECK_BASE: &str = "https://httpbin.org";
 
+struct CompletedFullCheck {
+    result: FullCheckResult,
+    completed_unix_ms: u64,
+}
+
 /// FullCheck 任务装配 helper（许可拿不到按失败计，沿 R2-7 `?`-in-bool 教训）。
 fn spawn_full_check(
-    set: &mut tokio::task::JoinSet<(RawNode, Option<FullCheckResult>)>,
+    set: &mut tokio::task::JoinSet<(MergedCandidate, Option<CompletedFullCheck>)>,
     sem: Arc<tokio::sync::Semaphore>,
     checker: FullChecker,
-    raw: RawNode,
+    candidate: MergedCandidate,
     baseline: String,
 ) {
     set.spawn(async move {
         // REVIEW-R2 Q1：许可必须持有跨过 `check` await（临时值即时释放→并发无上限）。
         // 拿不到许可按失败计（沿 R2-7 `?`-in-bool 教训语义）。
         let Ok(_permit) = sem.acquire_owned().await else {
-            return (raw, None);
+            return (candidate, None);
         };
-        let res = checker.check(&raw, &baseline).await;
-        (raw, res)
+        let checked = checker
+            .check(&candidate.node, &baseline)
+            .await
+            .map(|result| CompletedFullCheck {
+                result,
+                completed_unix_ms: TelemetryEvent::now_unix_ms(),
+            });
+        (candidate, checked)
     });
 }
 
@@ -335,7 +348,7 @@ impl FreePoolWorker {
         }
     }
 
-    fn select_candidates(&self, runtimes: &[SourceRuntime]) -> Vec<RawNode> {
+    fn select_candidates(&self, runtimes: &[SourceRuntime]) -> Vec<MergedCandidate> {
         let now = tokio::time::Instant::now();
         let mut raws = Vec::new();
         for runtime in runtimes {
@@ -367,26 +380,23 @@ impl FreePoolWorker {
                 selected.len()
             );
         }
-        let mut raws: Vec<RawNode> = selected
-            .into_iter()
-            .map(|candidate| candidate.node)
-            .collect();
         // OPT-R4 B5：失败指纹窗内 addr 跳过本轮 TCP 初筛（省重复建链；窗口＝2×抓取间隔）。
         {
             let now = Instant::now();
             let window = self.config.fetch_interval.saturating_mul(2);
-            let before = raws.len();
-            raws.retain(|r| {
+            let before = selected.len();
+            selected.retain(|candidate| {
+                let r = &candidate.node;
                 !self
                     .registry
                     .failed_recently(&format!("{}:{}", r.ip, r.port), now, window)
             });
-            let skipped = before - raws.len();
+            let skipped = before - selected.len();
             if skipped > 0 {
                 log::debug!("[FreePool] pre-TCP skipped {skipped} recently-failed addrs");
             }
         }
-        raws
+        selected
     }
 
     async fn run_once(&mut self, client: &reqwest::Client, runtimes: &[SourceRuntime]) {
@@ -395,12 +405,15 @@ impl FreePoolWorker {
         if !raws.is_empty() {
             self.verify_candidates(client, raws).await;
         }
-        Self::merge_once(
+        let publication = Self::publish(
             &self.router,
             &self.metrics,
             &self.registry,
             self.config.require_elite,
         );
+        if log::log_enabled!(target: LOG_TARGET, log::Level::Debug) {
+            PublicationEvidence::from_receipt(&publication, &self.registry).log();
+        }
         log::info!(
             "[FreePool] tick={} registry_entries={}",
             self.tick,
@@ -408,7 +421,11 @@ impl FreePoolWorker {
         );
     }
 
-    async fn verify_candidates(&mut self, client: &reqwest::Client, raws: Vec<RawNode>) {
+    pub(super) async fn verify_candidates(
+        &mut self,
+        client: &reqwest::Client,
+        candidates: Vec<MergedCandidate>,
+    ) {
         // 3. 直连基线：轮询基址表取首个成功 origin（5s 单基址超时；全失败→None＝降级 TCP-only）。
         // OPT-R4 B7：主基址＋full_check_bases fallback（首基址抖动不再整轮降级）。
         // 基线获取失败不计节点失败（源站侧问题，非节点问题）。
@@ -452,16 +469,16 @@ impl FreePoolWorker {
             self.config.max_concurrent.max(1),
         ));
         let mut set = tokio::task::JoinSet::new();
-        for raw in raws {
+        for candidate in candidates {
             let sem = tcp_sem.clone();
             let vf = verifier.clone();
             set.spawn(async move {
                 // REVIEW-R2 Q1：同上，许可持有跨过 `verify` await（`pool.rs:92` 同形态）。
                 let Ok(_permit) = sem.acquire_owned().await else {
-                    return (raw, None);
+                    return (candidate, None);
                 };
-                let latency = vf.verify(&raw).await;
-                (raw, latency)
+                let latency = vf.verify(&candidate.node).await;
+                (candidate, latency)
             });
         }
         // 4b. 通过 TCP 者→FullCheck（信号量 full_concurrent；基线缺失则跳过，
@@ -480,25 +497,27 @@ impl FreePoolWorker {
         let mut evicted_total: u64 = 0;
         while let Some(joined) = set.join_next().await {
             match joined {
-                Ok((raw, Some(_))) => {
+                Ok((candidate, Some(_))) => {
                     if let Some(ref base) = baseline {
                         spawn_full_check(
                             &mut fset,
                             full_sem.clone(),
                             checker.clone(),
-                            raw,
+                            candidate,
                             base.clone(),
                         );
                     } else {
                         // REVIEW-R2 Q3：降级只续命（存量条目续 TTL；新 addr 本轮不进池，
                         // 下轮基址恢复后走正常 FullCheck，避免 Unknown 洗掉 Elite）。
+                        let raw = &candidate.node;
                         self.registry
                             .renew_ttl(&format!("{}:{}", raw.ip, raw.port), now);
                         self.metrics.note_free_verify("pass");
                         self.metrics.note_free_anonymity("unknown");
                     }
                 }
-                Ok((raw, None)) => {
+                Ok((candidate, None)) => {
+                    let raw = &candidate.node;
                     self.metrics.note_free_verify("tcp_fail");
                     self.registry
                         .note_verify_failed(&format!("{}:{}", raw.ip, raw.port), now);
@@ -508,10 +527,12 @@ impl FreePoolWorker {
         }
         while let Some(joined) = fset.join_next().await {
             match joined {
-                Ok((raw, Some(res))) => {
+                Ok((candidate, Some(checked))) => {
+                    let raw = &candidate.node;
+                    let res = checked.result;
                     // OPT-R4 B9：连带淘汰量累积（循环后一次记入 evicted）。
                     evicted_total += self.registry.upsert_full(
-                        &raw,
+                        raw,
                         res.fwd_latency_ms,
                         res.anon,
                         res.exit_ip.clone(),
@@ -534,7 +555,7 @@ impl FreePoolWorker {
                         self.metrics.note_free_exit(exit);
                     }
                     // P4-1 geo 观察＋执法映射（默认只观察；开关开且实锤分歧→复检失败）。
-                    let verdict = self.observe_geo(&raw, res.exit_ip.as_deref());
+                    let verdict = self.observe_geo(raw, res.exit_ip.as_deref());
                     if self.config.geo_enforce {
                         apply_geo_verdict(
                             &mut self.registry,
@@ -544,8 +565,16 @@ impl FreePoolWorker {
                             true,
                         );
                     }
+                    if self.config.geo_enforce && verdict == crate::geo::GeoVerdict::Mismatch {
+                        self.registry.invalidate_full_check(raw);
+                    } else {
+                        self.registry
+                            .record_full_check(&candidate, checked.completed_unix_ms);
+                    }
                 }
-                Ok((raw, None)) => {
+                Ok((candidate, None)) => {
+                    let raw = &candidate.node;
+                    self.registry.invalidate_full_check(raw);
                     self.metrics.note_free_verify("full_fail");
                     self.registry
                         .note_verify_failed(&format!("{}:{}", raw.ip, raw.port), now);
@@ -558,15 +587,32 @@ impl FreePoolWorker {
         }
     }
 
+    #[cfg(test)]
+    pub(super) fn registry_for_test(&self) -> &Registry {
+        &self.registry
+    }
+
     /// 纯合并步（可单测）：快照 → 路由 → 水位计（含按协议水位）。
-    pub fn merge_once(
+    #[cfg(test)]
+    pub(super) fn merge_once<'a>(
+        router: &Arc<RouterEngine>,
+        metrics: &Arc<crate::metrics::MetricsRegistry>,
+        registry: &'a Registry,
+        require_elite: bool,
+    ) -> PublicationEvidence<'a> {
+        let publication = Self::publish(router, metrics, registry, require_elite);
+        PublicationEvidence::from_receipt(&publication, registry)
+    }
+
+    fn publish(
         router: &Arc<RouterEngine>,
         metrics: &Arc<crate::metrics::MetricsRegistry>,
         registry: &Registry,
         require_elite: bool,
-    ) {
+    ) -> crate::router::FreePoolPublication {
         let now = Instant::now();
-        let snap = registry.snapshot(now, require_elite);
+        let receipt = router.publish_free_nodes(registry.snapshot(now, require_elite));
+        let snap = &receipt.nodes;
         let published = snap.len() as u64;
         // OPT-R18 P2-3：供给 SLO —— 出口多样性 + 年龄中位数。
         //
@@ -576,7 +622,7 @@ impl FreePoolWorker {
         let distinct_exits = {
             let mut seen: std::collections::HashSet<&str> =
                 std::collections::HashSet::with_capacity(snap.len());
-            for n in &snap {
+            for n in snap {
                 seen.insert(n.exit_ip.as_deref().unwrap_or(n.ip.as_str()));
             }
             seen.len() as u64
@@ -587,7 +633,7 @@ impl FreePoolWorker {
         metrics.set_free_pool_supply(distinct_exits, median_age);
         // 按出站协议聚合水位（三档恒设 0/数值，仪表盘行稳定；P2-5）。
         let (mut http, mut s5, mut s4) = (0u64, 0u64, 0u64);
-        for n in &snap {
+        for n in snap {
             match n.proto {
                 EgressProto::Http => http += 1,
                 EgressProto::Socks5 => s5 += 1,
@@ -597,8 +643,9 @@ impl FreePoolWorker {
         metrics.set_free_pool_nodes_proto("http", http);
         metrics.set_free_pool_nodes_proto("socks5", s5);
         metrics.set_free_pool_nodes_proto("socks4", s4);
-        let positive = router.publish_free_nodes(snap);
+        let positive = snap.iter().filter(|node| node.weight > 0).count() as u64;
         metrics.record_free_pool_publication(registry.len() as u64, published, positive);
+        receipt
     }
 
     /// Keep fetchers and verification in one supervised future; no detached tasks.

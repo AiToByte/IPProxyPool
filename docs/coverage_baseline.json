@@ -7,25 +7,25 @@
   "_platform": "x86_64-pc-windows-msvc",
   "_toolchain": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "_totals": {
-    "lines": 78.0507,
-    "regions": 78.088,
-    "functions": 81.0142
+    "lines": 78.9751,
+    "regions": 78.9516,
+    "functions": 81.7437
   },
   "_counts": {
     "lines": {
-      "count": 16570,
-      "covered": 12933
+      "count": 16685,
+      "covered": 13177
     },
     "regions": {
-      "count": 24968,
-      "covered": 19497
+      "count": 25104,
+      "covered": 19820
     },
     "functions": {
-      "count": 1696,
-      "covered": 1374
+      "count": 1709,
+      "covered": 1397
     }
   },
-  "_files_count": 68,
+  "_files_count": 69,
   "files": {
     "admin/dto.rs": {
       "lines": 82.05128205128204,
@@ -162,9 +162,14 @@
       "regions": 91.42857142857143,
       "functions": 82.35294117647058
     },
+    "free_pool/evidence.rs": {
+      "lines": 80.0,
+      "regions": 74.46808510638297,
+      "functions": 80.0
+    },
     "free_pool/merge.rs": {
-      "lines": 88.76404494382022,
-      "regions": 92.4812030075188,
+      "lines": 93.25842696629213,
+      "regions": 95.48872180451126,
       "functions": 100.0
     },
     "free_pool/mod.rs": {
@@ -173,9 +178,9 @@
       "functions": 88.23529411764706
     },
     "free_pool/registry.rs": {
-      "lines": 95.04950495049506,
-      "regions": 94.21686746987952,
-      "functions": 95.55555555555556
+      "lines": 95.42682926829268,
+      "regions": 94.11764705882352,
+      "functions": 95.91836734693877
     },
     "free_pool/schedule.rs": {
       "lines": 79.7752808988764,
@@ -198,9 +203,9 @@
       "functions": 100.0
     },
     "free_pool/worker.rs": {
-      "lines": 8.958333333333334,
-      "regions": 9.76933514246947,
-      "functions": 7.142857142857142
+      "lines": 41.19922630560928,
+      "regions": 40.30612244897959,
+      "functions": 53.125
     },
     "gateway/bandit.rs": {
       "lines": 93.19727891156462,
@@ -313,8 +318,8 @@
       "functions": 90.47619047619048
     },
     "router/node_mgmt.rs": {
-      "lines": 95.48022598870058,
-      "regions": 94.18604651162791,
+      "lines": 95.62841530054644,
+      "regions": 94.31818181818183,
       "functions": 83.33333333333334
     },
     "router/quarantine.rs": {

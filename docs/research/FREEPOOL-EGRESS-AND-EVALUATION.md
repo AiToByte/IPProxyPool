@@ -34,6 +34,13 @@ establish full-check freshness, so the report requires a separate authorized
 observation export. A synthetic dataset may exercise the report without serving
 as operational evidence.
 
+The opt-in `free_pool_evidence` log records the committed routing generation,
+effective weights and the last successful FullCheck for each entry. Use it for
+local auditing. A lightweight renewal can republish older evidence, so check
+the FullCheck timestamp against the observation window. The log uses
+entry-local pseudonyms and omits exit identifiers, matching budgets and target
+measurements. The paired report still requires a separate authorized export.
+
 Keep the binary, baseline source selection, verification limits, primary target
 workload, and network policy identical between arms. B adds `iplocate-all-uri`.
 Track the exact run boundaries, configuration fingerprint, and excluded windows

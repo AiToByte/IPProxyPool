@@ -249,6 +249,7 @@ fn is_idle_over(last_used: Instant, now: Instant, idle: Duration) -> bool {
 }
 
 mod catalog;
+mod evidence;
 mod merge;
 mod registry;
 mod schedule;

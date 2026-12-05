@@ -132,6 +132,13 @@ struct ActiveHealthState {
     unhealthy_until: Option<Instant>,
 }
 
+/// The actual FreePool subset of one committed routing generation.
+pub(crate) struct FreePoolPublication {
+    pub(crate) generation: u64,
+    pub(crate) published_unix_ms: u64,
+    pub(crate) nodes: Vec<Arc<ProxyNode>>,
+}
+
 pub struct RouterEngine {
     /// One publication for the nodes and all their static indexes. Dynamic
     /// health, quarantine and session state stay outside this generation.
@@ -290,7 +297,7 @@ impl RouterEngine {
             .map(node_mgmt::new_instance)
             .collect();
         Self {
-            snapshot: ArcSwap::from_pointee(buckets::RoutingSnapshot::new(nodes)),
+            snapshot: ArcSwap::from_pointee(buckets::RoutingSnapshot::new(0, nodes)),
             write_lock: Mutex::new(()),
             session_store: DashMap::new(),
             quarantine_map: DashMap::new(),

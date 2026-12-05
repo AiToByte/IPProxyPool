@@ -62,13 +62,20 @@ fn reconcile_free_node(previous: Option<&ProxyNode>, node: ProxyNode) -> Arc<Pro
 
 impl RouterEngine {
     /// Call while holding `write_lock` from the start of the read-modify-write.
-    fn store_nodes(&self, next: Vec<Arc<ProxyNode>>) {
-        let next = Arc::new(buckets::RoutingSnapshot::new(next));
+    fn store_nodes(&self, next: Vec<Arc<ProxyNode>>) -> u64 {
+        let generation = self
+            .snapshot
+            .load()
+            .generation
+            .checked_add(1)
+            .expect("routing generation IDs exhausted");
+        let next = Arc::new(buckets::RoutingSnapshot::new(generation, next));
         self.block_retired_nodes(&next);
         self.snapshot.store(Arc::clone(&next));
         // No feedback can reinsert retired entries while publication holds the lock.
         self.active_health
             .retain(|id, _| next.contains_probe_instance(*id));
+        generation
     }
     fn block_retired_nodes(&self, next: &buckets::RoutingSnapshot) {
         let disabled: std::collections::HashSet<_> = next
@@ -141,8 +148,7 @@ impl RouterEngine {
         self.prune_free_policy_locked();
     }
     /// Reconcile raw FreePool supply and apply the latest policy in one transaction.
-    /// Returns the positive-weight count of the actual published free subset.
-    pub(crate) fn publish_free_nodes(&self, nodes: Vec<ProxyNode>) -> u64 {
+    pub(crate) fn publish_free_nodes(&self, nodes: Vec<ProxyNode>) -> FreePoolPublication {
         let _lock = self.write_lock.lock();
         let snapshot = self.snapshot.load();
         let mut previous = std::collections::HashMap::new();
@@ -154,7 +160,7 @@ impl RouterEngine {
                 next.push(Arc::clone(node));
             }
         }
-        let mut positive = 0;
+        let first_free = next.len();
         for node in nodes.into_iter().filter(|n| is_free_provider(&n.provider)) {
             let weight = if self
                 .disabled_free_groups
@@ -164,7 +170,6 @@ impl RouterEngine {
             } else {
                 scaled_weight(node.weight, self.free_factor(&node.provider, &node.country))
             };
-            positive += u64::from(weight > 0);
             next.push(reconcile_free_node(
                 previous.get(node.addr.as_str()).copied(),
                 ProxyNode { weight, ..node },
@@ -172,9 +177,15 @@ impl RouterEngine {
         }
         drop(previous);
         drop(snapshot);
-        self.store_nodes(next);
+        let published = next[first_free..].to_vec();
+        let generation = self.store_nodes(next);
+        let published_unix_ms = crate::telemetry::TelemetryEvent::now_unix_ms();
         self.prune_free_policy_locked();
-        positive
+        FreePoolPublication {
+            generation,
+            published_unix_ms,
+            nodes: published,
+        }
     }
 
     pub fn add_node(&self, node: ProxyNode) -> Result<(), String> {

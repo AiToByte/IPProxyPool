@@ -1313,13 +1313,18 @@ async fn spawn_stub_proxy(tamper: bool) -> u16 {
     let port = listener.local_addr().expect("addr").port();
     tokio::spawn(async move {
         // 一次 check 发 3 请求（server 回 connection:close，故 3 连接）。
-        for _ in 0..3 {
+        let mut remaining = 3;
+        while remaining > 0 {
             let (mut s, _) = match listener.accept().await {
                 Ok(v) => v,
                 Err(_) => return,
             };
             let mut buf = [0u8; 4096];
             let n = s.read(&mut buf).await.unwrap_or(0);
+            if n == 0 {
+                continue;
+            }
+            remaining -= 1;
             let req = String::from_utf8_lossy(&buf[..n]).to_string();
             let path = req
                 .lines()
@@ -2041,6 +2046,170 @@ async fn worker_merge_pushes_snapshot_to_router() {
     assert_eq!(result.registry_entries, Some(1));
     assert_eq!(result.nodes_total, 1);
     assert_eq!(result.positive_weight_nodes, Some(0));
+}
+
+#[tokio::test]
+async fn d4_worker_records_a_real_full_check_with_all_sources() {
+    let proxy_port = spawn_stub_proxy(false).await;
+    let baseline = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let baseline_addr = baseline.local_addr().unwrap();
+    let direct = tokio::spawn(async move {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let (mut socket, _) = baseline.accept().await.unwrap();
+        let mut request = [0; 1024];
+        assert!(socket.read(&mut request).await.unwrap() > 0);
+        let body = r#"{"origin":"198.51.100.20"}"#;
+        let response = format!(
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        socket.write_all(response.as_bytes()).await.unwrap();
+    });
+    let router = Arc::new(RouterEngine::new(vec![]));
+    let metrics = Arc::new(MetricsRegistry::new());
+    let config = FreePoolConfig {
+        full_check_base: format!("http://{baseline_addr}"),
+        ..test_free_pool_config()
+    };
+    let mut worker = FreePoolWorker::new(router.clone(), metrics.clone(), config);
+    let raw = |source| RawNode {
+        port: proxy_port,
+        ..raw("127.0.0.1", source)
+    };
+    let candidates = super::merge::merge_candidates(vec![raw("a"), raw("b")], &HashMap::new());
+    let client = reqwest::Client::builder().no_proxy().build().unwrap();
+    let before = crate::telemetry::TelemetryEvent::now_unix_ms();
+    worker.verify_candidates(&client, candidates).await;
+    direct.await.unwrap();
+    let after = crate::telemetry::TelemetryEvent::now_unix_ms();
+    let evidence = serde_json::to_value(FreePoolWorker::merge_once(
+        &router,
+        &metrics,
+        worker.registry_for_test(),
+        false,
+    ))
+    .unwrap();
+    assert_eq!(evidence["published_nodes"], 1);
+    let check = &evidence["nodes"][0]["full_check"];
+    assert_eq!(check["sources"], serde_json::json!(["a", "b"]));
+    assert!((before..=after).contains(&check["completed_unix_ms"].as_u64().unwrap()));
+}
+
+#[test]
+fn d4_receipt_stays_bound_to_its_generation_after_weight_change() {
+    use super::evidence::PublicationEvidence;
+    let router = RouterEngine::new(vec![]);
+    let mut registry = Registry::new(Duration::from_secs(1800));
+    let now = Instant::now();
+    registry.upsert_full(&raw("192.0.2.18", "a"), 50, AnonLevel::Elite, None, now);
+    let receipt = router.publish_free_nodes(registry.snapshot(now, false));
+    router.adjust_vendor_weight("free-a", "US", 0);
+    let second = router.publish_free_nodes(registry.snapshot(now, false));
+    assert_eq!(receipt.generation + 2, second.generation);
+    assert!(receipt.nodes[0].weight > 0);
+    assert_eq!(second.nodes[0].weight, 0);
+    let evidence =
+        serde_json::to_value(PublicationEvidence::from_receipt(&receipt, &registry)).unwrap();
+    assert_eq!(evidence["nodes"][0]["weight"], receipt.nodes[0].weight);
+    let empty = router.publish_free_nodes(vec![]);
+    assert_eq!(empty.generation, second.generation + 1);
+    assert!(empty.nodes.is_empty());
+}
+
+#[test]
+fn d4_publication_evidence_joins_verified_sources_to_committed_weights() {
+    use crate::{metrics::MetricsRegistry, router::RouterEngine};
+    let router = Arc::new(RouterEngine::new(vec![]));
+    let metrics = Arc::new(MetricsRegistry::new());
+    let mut registry = Registry::new(Duration::from_secs(1800));
+    let now = Instant::now();
+    let endpoint = raw("192.0.2.17", "a");
+    let merged = super::merge::merge_candidates(
+        vec![endpoint.clone(), raw("192.0.2.17", "b")],
+        &HashMap::from([(String::from("b"), 1)]),
+    )
+    .pop()
+    .unwrap();
+    registry.upsert_full(
+        &merged.node,
+        50,
+        AnonLevel::Elite,
+        Some("198.51.100.4".into()),
+        now,
+    );
+    registry.record_full_check(&merged, 1234);
+    registry.renew_ttl("192.0.2.17:8080", now + Duration::from_secs(1));
+    let first = FreePoolWorker::merge_once(&router, &metrics, &registry, false);
+    let initial = serde_json::to_value(&first).unwrap();
+    router.adjust_vendor_weight("free-b", "US", 0);
+    let second = serde_json::to_value(FreePoolWorker::merge_once(
+        &router, &metrics, &registry, false,
+    ))
+    .unwrap();
+    assert!(second["generation"].as_u64().unwrap() > initial["generation"].as_u64().unwrap());
+    assert_eq!(
+        second["nodes"][0]["node_id"],
+        initial["nodes"][0]["node_id"]
+    );
+    assert_eq!(second["nodes"][0]["full_check"]["primary_source"], "b");
+    assert_eq!(
+        second["nodes"][0]["full_check"]["sources"],
+        serde_json::json!(["a", "b"])
+    );
+    assert_eq!(second["nodes"][0]["full_check"]["completed_unix_ms"], 1234);
+    assert_eq!(second["nodes"][0]["weight"], 0);
+    assert_eq!(router.snapshot_all()[0].weight, 0);
+    assert!(!second.to_string().contains("192.0.2.17"));
+    assert!(!second.to_string().contains("198.51.100.4"));
+    let keys = |value: &serde_json::Value| {
+        value
+            .as_object()
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect::<BTreeSet<_>>()
+    };
+    let expected = |names: &[&str]| {
+        names
+            .iter()
+            .map(|key| key.to_string())
+            .collect::<BTreeSet<_>>()
+    };
+    assert_eq!(
+        keys(&second),
+        expected(&[
+            "run_id",
+            "generation",
+            "published_unix_ms",
+            "published_nodes",
+            "nodes"
+        ])
+    );
+    assert_eq!(
+        keys(&second["nodes"][0]),
+        expected(&["node_id", "protocol", "weight", "full_check"])
+    );
+    assert_eq!(
+        keys(&second["nodes"][0]["full_check"]),
+        expected(&["completed_unix_ms", "primary_source", "sources"])
+    );
+    registry.invalidate_full_check(&merged.node);
+    let invalidated = serde_json::to_value(FreePoolWorker::merge_once(
+        &router, &metrics, &registry, false,
+    ))
+    .unwrap();
+    assert!(invalidated["nodes"][0]["full_check"].is_null());
+    registry.entries.remove("192.0.2.17:8080").unwrap();
+    registry.upsert_full(&merged.node, 50, AnonLevel::Elite, None, now);
+    let rebuilt = serde_json::to_value(FreePoolWorker::merge_once(
+        &router, &metrics, &registry, false,
+    ))
+    .unwrap();
+    assert_ne!(
+        rebuilt["nodes"][0]["node_id"],
+        second["nodes"][0]["node_id"]
+    );
+    assert_eq!(rebuilt["run_id"], second["run_id"]);
 }
 
 #[test]

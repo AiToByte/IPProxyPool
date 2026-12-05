@@ -10,6 +10,7 @@
 //! 截断，并保留 Elite 地址（它们是稀缺品，不该被截断丢掉）。
 
 use super::*;
+use super::{evidence::FullCheckEvidence, merge::MergedCandidate};
 use crate::model::NodeInstanceId;
 
 /// 免费线池权重上限（vs 付费 60~100，加权混合中占少数；bandit free cost 0 不再叠加）。
@@ -112,6 +113,8 @@ impl Health {
 pub(super) struct Entry {
     pub(super) node: ProxyNode,
     pub(super) health: Health,
+    pub(super) evidence_id: String,
+    pub(super) full_check: Option<FullCheckEvidence>,
     expires_at: Instant,
     /// OPT-R18 P2-3：**首次**进池时刻，只写一次，续期/复检都不改。
     ///
@@ -219,11 +222,39 @@ impl Registry {
             Entry {
                 node,
                 health,
+                evidence_id: format!("{:032x}", rand::random::<u128>()),
+                full_check: None,
                 expires_at: now + self.ttl,
                 first_seen: now,
             },
         );
         self.evict_if_over_capacity()
+    }
+
+    /// Attach the observation to the candidate just accepted by the registry.
+    pub(super) fn record_full_check(
+        &mut self,
+        candidate: &MergedCandidate,
+        completed_unix_ms: u64,
+    ) {
+        if let Some(entry) = self.entry_for_candidate(&candidate.node) {
+            entry.full_check = Some(FullCheckEvidence::new(
+                completed_unix_ms,
+                &candidate.provenance,
+            ));
+        }
+    }
+
+    pub(super) fn invalidate_full_check(&mut self, raw: &RawNode) {
+        if let Some(entry) = self.entry_for_candidate(raw) {
+            entry.full_check = None;
+        }
+    }
+
+    fn entry_for_candidate(&mut self, raw: &RawNode) -> Option<&mut Entry> {
+        self.entries
+            .get_mut(&format!("{}:{}", raw.ip, raw.port))
+            .filter(|entry| entry.node.proto == egress_of(raw.proto))
     }
 
     /// REVIEW-R2 Q3：基线缺失降级续命——只续 TTL，不碰 anon/exit_ip/权重/EWMA。

@@ -29,7 +29,7 @@
 | `connect.rs` | 28 | 可选标准 HTTP/1.1 CONNECT：authority 解析、鉴权、独立 listener、双向隧道 | `ConnectTarget/parse_connect_authority/ConnectServerApp` |
 | `router.rs` | 81 | 选路：加权/粘滞/隔离/原子替换/套利缩放/主动健康探测闸门 | `RouterEngine/NodeFilter/normalize_domain/ProbeFailureOutcome` |
 | `model.rs` | 0 | 模型：节点/规格/上下文＋tier 归一 | `ProxyNode/canonical_tier/RoutingSpec/ProxyContext/EgressProto` |
-| `free_pool/mod.rs` | 87 | 免费第二线：抓取/两级质检/注册/熔断/合并 | `FreePoolWorker/Source/Verifier/FreeProto/is_routable_ip` |
+| `free_pool/mod.rs` | 90 | 免费第二线：抓取/两级质检/注册/熔断/合并 | `FreePoolWorker/Source/Verifier/FreeProto/is_routable_ip` |
 | `bandit.rs` | 18 | LinUCB d=4 选路＋分档遗忘＋免费风险溢价 | `forget_every_for_tier/cost_weight_for_tier/FREE_RISK_PREMIUM` |
 | `telemetry.rs` | 7 | 遥测：MPSC 批量 XADD＋幂等＋双丢弃计数 | `TelemetryPublisher/TelemetryWorker/TelemetryEvent` |
 | `circuit_breaker.rs` | 13 | 熔断：Stream 消费＋隔离＋目标合法性守卫 | `PassiveCircuitBreaker/parse_delta_message/valid_quarantine_target/quarantine_ttl_for_status` |
@@ -120,6 +120,7 @@ FreePool 的人工禁用跨空轮次保留，直到重新启用或进程重启�
 | `free_pool/worker.rs` | 驱动层：env 组装、周期抓取→质检→geo 裁决→Router 合并 | `FreePoolWorker/FreePoolConfig/apply_geo_verdict/spawn_full_check` |
 | `free_pool/tests.rs` | 全部单测（原文件后半段迁出） | — |
 | `free_pool/catalog.rs` | 内置候选源、来源标识与启用选择 | `SourceId/SourceCatalog/select_enabled_candidates` |
+| `free_pool/evidence.rs` | 从路由提交回执生成伪名化发布证据 | `PublicationEvidence/FullCheckEvidence` |
 | `free_pool/merge.rs` | 跨源去重、来源记录与公平摄入 | `merge_candidates/fair_intake` |
 | `free_pool/schedule.rs` | 按来源刷新、退避与结果记录 | `RefreshSchedule/FeedRunner` |
 | `free_pool/source_http.rs` | 来源下载专用 HTTP 客户端及地址策略 | `SourcePolicy/SourceHttpClient` |
@@ -266,7 +267,7 @@ Redis 7（6379）/ ClickHouse 24（8123）/ Prometheus 2.53（9090）/ Grafana 1
 | `router.rs` | 81 | Routing: weighted/sticky/quarantine/atomic swap/arbitrage scaling/active-health gate | `RouterEngine/NodeFilter/normalize_domain/ProbeFailureOutcome` |
 | `model.rs` | 0 | Models: node/spec/context + tier canonicalization | `ProxyNode/canonical_tier/RoutingSpec/ProxyContext/EgressProto` |
 | `startup_config.rs` | 6 | Startup configuration: typed preflight, Admin/Gateway/Metrics/CONNECT/Redis/TenantStore/API key parsing, non-Unicode rejection, and sanitized diagnostics | `StartupConfigInput/StartupConfig/parse_startup_config` |
-| `free_pool/mod.rs` | 87 | Free 2nd line: fetch/two-stage verify/registry/circuit-break/merge | `FreePoolWorker/Source/Verifier/FreeProto/is_routable_ip` |
+| `free_pool/mod.rs` | 90 | Free 2nd line: fetch/two-stage verify/registry/circuit-break/merge | `FreePoolWorker/Source/Verifier/FreeProto/is_routable_ip` |
 | `bandit.rs` | 18 | LinUCB d=4 routing + per-tier forgetting + free risk premium | `forget_every_for_tier/cost_weight_for_tier/FREE_RISK_PREMIUM` |
 | `telemetry.rs` | 7 | Telemetry: MPSC batched XADD + idempotency + dual drop counters | `TelemetryPublisher/TelemetryWorker/TelemetryEvent` |
 | `circuit_breaker.rs` | 13 | Breaker: stream consume + quarantine + target-validity guard | `PassiveCircuitBreaker/parse_delta_message/valid_quarantine_target/quarantine_ttl_for_status` |
@@ -363,6 +364,7 @@ submodules stay folded into their parent row.
 | `free_pool/worker.rs` | Driver: env assembly, periodic fetch→verify→geo verdict→Router merge | `FreePoolWorker/FreePoolConfig/apply_geo_verdict/spawn_full_check` |
 | `free_pool/tests.rs` | All unit tests (moved out of the old file's second half) | — |
 | `free_pool/catalog.rs` | Built-in candidate sources, source identifiers and opt-in selection | `SourceId/SourceCatalog/select_enabled_candidates` |
+| `free_pool/evidence.rs` | Pseudonymous evidence from committed routing receipts | `PublicationEvidence/FullCheckEvidence` |
 | `free_pool/merge.rs` | Cross-source deduplication, provenance and fair intake | `merge_candidates/fair_intake` |
 | `free_pool/schedule.rs` | Independent source refresh, backoff and outcome tracking | `RefreshSchedule/FeedRunner` |
 | `free_pool/source_http.rs` | Dedicated source-download HTTP client and address policy | `SourcePolicy/SourceHttpClient` |

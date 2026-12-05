@@ -14,9 +14,9 @@
 | 编译器 | `rustc 1.99.1 (58cf8f9c3 2026-10-13)` / MSVC `x86_64-pc-windows-msvc` |
 | 命令 | `cargo llvm-cov --locked --summary-only --json` |
 | 判定指标 | **行覆盖率**（regions/functions 受泛型单态化与内联决策影响，噪声大得多） |
-| 总体行覆盖率 | **78.05%**（16570 行中 12933 行被覆盖） |
-| 总体 region 覆盖率 | 78.09%（24968 中 19497 被覆盖） |
-| 总体函数覆盖率 | 81.01%（1696 中 1374 被覆盖） |
+| 总体行覆盖率 | **78.98%**（16685 行中 13177 行被覆盖） |
+| 总体 region 覆盖率 | 78.95%（25104 中 19820 被覆盖） |
+| 总体函数覆盖率 | 81.74%（1709 中 1397 被覆盖） |
 | 回退容差 | **1.0 个百分点**（见 §3） |
 
 ## 2. 逐模块覆盖率（按行覆盖率升序：最需要关注的在前）
@@ -36,9 +36,9 @@
 | `app/workers/sweep.rs` | 0.00% | 0.00% | 0.00% |
 | `app/workers/warehouse.rs` | 0.00% | 0.00% | 0.00% |
 | `gateway/socks.rs` | 5.62% | 3.35% | 11.11% |
-| `free_pool/worker.rs` | 8.96% | 9.77% | 7.14% |
 | `admin/handlers_ops.rs` | 31.11% | 31.40% | 33.33% |
 | `ch_sink.rs` | 36.28% | 38.04% | 40.91% |
+| `free_pool/worker.rs` | 41.20% | 40.31% | 53.12% |
 | `test_allocs.rs` | 45.45% | 53.33% | 80.00% |
 | `main.rs` | 47.62% | 40.00% | 25.00% |
 | `telemetry.rs` | 53.70% | 51.37% | 59.09% |
@@ -50,6 +50,7 @@
 | `app/workers/supervisor.rs` | 78.12% | 73.68% | 66.67% |
 | `free_pool/source_http.rs` | 79.17% | 74.58% | 80.00% |
 | `free_pool/schedule.rs` | 79.78% | 79.48% | 76.19% |
+| `free_pool/evidence.rs` | 80.00% | 74.47% | 80.00% |
 | `vendor_arbitrage.rs` | 81.51% | 81.73% | 70.97% |
 | `admin/dto.rs` | 82.05% | 82.50% | 75.00% |
 | `admin/handlers_node.rs` | 82.22% | 87.57% | 86.96% |
@@ -57,22 +58,22 @@
 | `tenant.rs` | 83.93% | 85.42% | 89.88% |
 | `bandit.rs` | 84.58% | 88.98% | 93.02% |
 | `node_registry.rs` | 87.92% | 90.09% | 86.59% |
-| `free_pool/merge.rs` | 88.76% | 92.48% | 100.00% |
 | `socks_bridge.rs` | 88.94% | 89.43% | 86.54% |
 | `prober.rs` | 89.81% | 91.22% | 92.31% |
 | `app/config.rs` | 90.67% | 92.37% | 95.24% |
 | `metrics/record.rs` | 90.93% | 90.17% | 90.59% |
 | `free_pool/sources.rs` | 92.18% | 92.59% | 93.22% |
 | `gateway/bandit.rs` | 93.20% | 94.31% | 85.00% |
+| `free_pool/merge.rs` | 93.26% | 95.49% | 100.00% |
 | `socks_handshake.rs` | 93.82% | 94.30% | 78.57% |
 | `pool.rs` | 94.28% | 95.18% | 88.57% |
 | `free_pool/verify.rs` | 94.71% | 91.23% | 100.00% |
-| `free_pool/registry.rs` | 95.05% | 94.22% | 95.56% |
 | `model.rs` | 95.12% | 94.74% | 90.00% |
 | `router/health.rs` | 95.20% | 95.19% | 90.48% |
 | `free_pool/mod.rs` | 95.31% | 90.73% | 88.24% |
-| `router/node_mgmt.rs` | 95.48% | 94.19% | 83.33% |
+| `free_pool/registry.rs` | 95.43% | 94.12% | 95.92% |
 | `router/quarantine.rs` | 95.51% | 95.07% | 93.75% |
+| `router/node_mgmt.rs` | 95.63% | 94.32% | 83.33% |
 | `connect.rs` | 95.93% | 95.66% | 96.10% |
 | `gateway/mod.rs` | 96.25% | 96.52% | 100.00% |
 | `router.rs` | 96.30% | 91.67% | 100.00% |

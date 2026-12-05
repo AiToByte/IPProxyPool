@@ -28,13 +28,14 @@ impl BucketKey {
 /// The buckets use the same node allocations and preserve pool order. Build
 /// the entire generation before publishing it, including an empty pool.
 pub(super) struct RoutingSnapshot {
+    pub(super) generation: u64,
     nodes: Vec<Arc<ProxyNode>>,
     buckets: HashMap<BucketKey, Vec<Arc<ProxyNode>>>,
     probe_instances: HashSet<NodeInstanceId>,
 }
 
 impl RoutingSnapshot {
-    pub(super) fn new(nodes: Vec<Arc<ProxyNode>>) -> Self {
+    pub(super) fn new(generation: u64, nodes: Vec<Arc<ProxyNode>>) -> Self {
         let mut buckets: HashMap<_, Vec<_>> = HashMap::new();
         let mut probe_instances = HashSet::new();
         for node in nodes.iter().filter(|n| n.weight > 0) {
@@ -45,6 +46,7 @@ impl RoutingSnapshot {
                 .push(Arc::clone(node));
         }
         Self {
+            generation,
             nodes,
             buckets,
             probe_instances,

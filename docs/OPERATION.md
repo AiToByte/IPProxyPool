@@ -198,6 +198,14 @@ $env:REDIS_URL = "redis://127.0.0.1:6379/"
 | SOCKS 桥 | `free_pool_nodes_by_proto{proto}` / 日志`[SocksBridge]` | P2 起仅显式 `X-Proxy-Proto: socks5/socks4` 请求走桥；默认流量永不命中 socks（router 默认隔离＋peer 守卫＋粘滞 proto 复核三保险）；body 超 `SOCKS_MAX_BODY_BYTES`（默认 10MB）按失败计＋warn＋换节点重试 |
 
 
+#### FreePool 发布证据
+
+通过 `RUST_LOG=info,free_pool_evidence=debug` 启用，每次免费池发布产生一条 JSON 日志。只采集目标 `free_pool_evidence` 的消息体，避免与包含节点地址的其他日志混用。
+
+批次包含进程随机 `run_id`、路由 `generation`、`published_unix_ms`、实际免费节点数 `published_nodes` 和 `nodes`。代号来自同一次路由快照提交，控制面或调权提交可使下一次免费发布的代号跳号。空发布也有代号。当 `nodes` 数量与 `published_nodes` 不一致时，将该记录视为证据不完整。
+
+节点字段为随机条目伪名 `node_id`、出站 `protocol`、生效 `weight` 和可空的 `full_check`。完整证据含真实成功完成时间 `completed_unix_ms`、检查主来源和该候选当轮观测到的来源 ID 集合。轻量续期、304 和重新发布均不刷新完整校验时间。零权重节点保留在记录中，权重只表示发布时的静态状态。伪名在条目重建或进程重启后变更。该日志没有原始地址、出口地址、来源 URL 或凭据。跨实验臂的稳定伪名及目标网络事实另行采集。
+
 #### FreePool 来源出站策略
 
 来源下载默认只允许 HTTPS 443。`FREE_SOURCE_EXTRA_PORTS` 可配置逗号分隔的额外 HTTPS 端口，`FREE_SOURCE_DENY_CIDRS` 可配置额外禁止访问的 IPv4 CIDR。需要重启网关应用策略。无效配置会停用 FreePool 采集并记录错误。生产网络层还应按部署实际网段阻断内部服务与云元数据，并验证这些规则的覆盖范围。
