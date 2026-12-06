@@ -57,9 +57,9 @@ sha2 = "0.10"
 
 # GW-4 analytics / tenant
 # lz4 is a default feature of clickhouse 0.13 (verified in registry source);
-# `chrono` is opt-in and required for DateTime64(3) <-> DateTime<Utc>.
-clickhouse = { version = "0.13", features = ["chrono"] }
-chrono = "0.4"
+# Use the time adapter for ClickHouse DateTime64(3) UTC milliseconds.
+clickhouse = { version = "0.13", features = ["time"] }
+time = "0.3"
 governor = "0.6"
 nonzero_ext = "0.3"
 

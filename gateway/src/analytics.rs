@@ -10,10 +10,19 @@
 //! (`sla_sql`), so provider/country can never break out of string literals.
 
 use crate::telemetry::TelemetryEvent;
-use chrono::{DateTime, Utc};
 use clickhouse::{Client, Compression, Row};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
+use time::OffsetDateTime;
+
+const NANOS_PER_MILLISECOND: i128 = 1_000_000;
+
+fn event_time_from_millis(timestamp: u64) -> OffsetDateTime {
+    // Preserve the legacy signed interpretation at the warehouse boundary.
+    let signed_millis = timestamp as i64;
+    OffsetDateTime::from_unix_timestamp_nanos(i128::from(signed_millis) * NANOS_PER_MILLISECOND)
+        .unwrap_or(OffsetDateTime::UNIX_EPOCH)
+}
 
 /// Batch flush thresholds (plan: 5000 rows / 1s).
 pub const ANALYTICS_BATCH_SIZE: usize = 5000;
@@ -27,8 +36,8 @@ pub const SLA_RESTORE_ABOVE: f64 = 95.0;
 /// One warehouse row (column order matches the DDL).
 #[derive(Row, Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct TelemetryRow {
-    #[serde(with = "clickhouse::serde::chrono::datetime64::millis")]
-    pub event_time: DateTime<Utc>,
+    #[serde(with = "clickhouse::serde::time::datetime64::millis")]
+    pub event_time: OffsetDateTime,
     /// GW-6 链路追踪 ID（OPT-R18 P1-1 修正）。
     ///
     /// **这个字段曾经不存在**：`TelemetryEvent.trace_id` 一直有（随 Redis
@@ -59,7 +68,7 @@ pub struct TelemetryRow {
 impl From<&TelemetryEvent> for TelemetryRow {
     fn from(e: &TelemetryEvent) -> Self {
         Self {
-            event_time: DateTime::from_timestamp_millis(e.timestamp as i64).unwrap_or_default(),
+            event_time: event_time_from_millis(e.timestamp),
             // 直接透传：`TelemetryEvent.trace_id` 由 `gateway.rs` 的
             // `next_trace_id()`（或下游传入的 `X-Trace-Id`）填写，此处**不得**
             // 重新生成——重新生成会让「日志里的 ID」与「仓库里的 ID」不是同一个，
@@ -217,7 +226,7 @@ mod tests {
 
     pub fn sample_row() -> TelemetryRow {
         TelemetryRow {
-            event_time: DateTime::from_timestamp_millis(1_700_000_000_000).unwrap(),
+            event_time: event_time_from_millis(1_700_000_000_000),
             trace_id: "1700000000000-1-1".to_string(),
             client_ip: "10.0.1.2".to_string(),
             tenant_id: "t-1".to_string(),
@@ -294,7 +303,26 @@ mod tests {
         assert_eq!(row.retry_count, 2);
         assert_eq!(row.tenant_id, "tenant-x");
         assert_eq!(row.error_message, "boom");
-        assert_eq!(row.event_time.timestamp_millis(), 1_700_000_000_123);
+        const MILLIS_FIXTURES: &[(u64, i64)] = &[
+            (0, 0),
+            (1, 1),
+            (999, 999),
+            (1_000, 1_000),
+            (1_700_000_000_123, 1_700_000_000_123),
+            (u64::MAX, -1),
+        ];
+        for &(timestamp, expected) in MILLIS_FIXTURES {
+            let event = TelemetryEvent {
+                timestamp,
+                ..e.clone()
+            };
+            let row = TelemetryRow::from(&event);
+            assert_eq!(row.event_time.offset(), time::UtcOffset::UTC);
+            assert_eq!(
+                row.event_time.unix_timestamp_nanos() / NANOS_PER_MILLISECOND,
+                expected as i128
+            );
+        }
     }
 
     /// `trace_id` 缺失（老 JSON 无此字段）时必须是空串，**不得 panic、不得
@@ -524,7 +552,18 @@ mod tests {
         let mut row = sample_row();
         row.provider = "livetest-trace".to_string();
         row.trace_id = trace.clone();
+        let event_millis = i64::try_from(TelemetryEvent::now_unix_ms()).expect("UTC millis");
+        row.event_time = event_time_from_millis(event_millis as u64);
         engine.insert_batch(&[row]).await.expect("insert");
+
+        let stored_millis: i64 = engine
+            .ch_client
+            .query("SELECT toUnixTimestamp64Milli(event_time) FROM proxy.proxy_telemetry_log WHERE trace_id = ?")
+            .bind(&trace)
+            .fetch_one()
+            .await
+            .expect("DateTime64 point query");
+        assert_eq!(stored_millis, event_millis);
 
         // 直接按 trace_id 点查（这正是 OPERATION §4.3 给运维的查询形状）。
         let got: u64 = engine

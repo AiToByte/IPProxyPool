@@ -45,7 +45,7 @@
 | `geo.rs` | 4 | 画像：GeoIP 查询＋mismatch 判定（无库 Disabled） | `GeoDb/geo_verdict/GeoVerdict` |
 | `socks_bridge.rs` | 8 | SOCKS 翻译桥：显式 socks 请求出站＋hop 过滤＋body 上限 | `SocksBridge/BridgeRequest/BridgeResponse` |
 | `socks_handshake.rs` | 12 | 握手：RFC1928/1929＋SOCKS4/4a＋greeting-only | `establish/greet_only` |
-| `admin/mod.rs` | 28 | Admin REST 面：:9092 独立服务；公开 `/livez`/`/readyz` 探针；`/api/v1/*` 统一认证；tenant balance/active mutation 接入 drain admission | `AdminState/router/RuntimeHealthState` |
+| `admin/mod.rs` | 30 | Admin REST 面：:9092 独立服务；公开 `/livez`/`/readyz` 探针；`/api/v1/*` 统一认证；tenant balance/active mutation 接入 drain admission | `AdminState/router/RuntimeHealthState` |
 | `node_registry.rs` | 14 | 控制面节点注册表：运行时增删＋原子持久化（进程重启不丢） | `NodeRegistry/is_free_provider/path_from_env/RegistryError` |
 | `janitor.rs` | 3 | 淘汰计数助手：四处 sweep 共用一份「淘汰并报数」逻辑 | `removed_count` |
 | `redis_shard.rs` | 9 | Redis Stream 分片预留（默认 1 分片＝行为逐字节不变） | `RedisStreamSharder/TELEMETRY_STREAM_BASE` |
@@ -283,7 +283,7 @@ Redis 7（6379）/ ClickHouse 24（8123）/ Prometheus 2.53（9090）/ Grafana 1
 | `geo.rs` | 4 | Profiling: GeoIP lookup + mismatch verdict (Disabled w/o DB) | `GeoDb/geo_verdict/GeoVerdict` |
 | `socks_bridge.rs` | 8 | SOCKS egress bridge: explicit-socks requests + hop filter + body cap | `SocksBridge/BridgeRequest/BridgeResponse` |
 | `socks_handshake.rs` | 12 | Handshake: RFC1928/1929 + SOCKS4/4a + greeting-only | `establish/greet_only` |
-| `admin/mod.rs` | 28 | Admin REST surface: standalone :9092, public `/livez`/`/readyz` probes, `/api/v1/*` authentication, tenant balance/active writes join drain admission | `AdminState/router/RuntimeHealthState` |
+| `admin/mod.rs` | 30 | Admin REST surface: standalone :9092, public `/livez`/`/readyz` probes, `/api/v1/*` authentication, tenant balance/active writes join drain admission | `AdminState/router/RuntimeHealthState` |
 | `node_registry.rs` | 14 | Control-plane node registry: runtime add/remove + atomic persistence (survives restart) | `NodeRegistry/is_free_provider/path_from_env/RegistryError` |
 | `janitor.rs` | 3 | Eviction-count helper: one shared "evict and report" path for four sweeps | `removed_count` |
 | `redis_shard.rs` | 9 | Redis Stream sharding scaffold (1 shard by default = byte-identical behaviour) | `RedisStreamSharder/TELEMETRY_STREAM_BASE` |

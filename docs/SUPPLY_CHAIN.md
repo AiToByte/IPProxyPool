@@ -8,8 +8,8 @@
 > 本文件记录**首次评估的全部发现与 triage 结论**。数字会变，
 > 但"每个发现都有处置结论"这条纪律不变。
 >
-> **2026-10-17 更新**：pingora 升级已执行并重 triage（§9），当前门禁**绿**。
-> 下表为最新状态；首次评估历史按原文保留。
+> **2026-12-06 更新**：本轮锁文件的 `cargo-deny` 和 `cargo-audit` 均实际通过，未新增公告豁免（见 §11）。
+> 下表为早期评估快照；最新处置记录见 §11。
 
 ---
 
@@ -80,7 +80,7 @@ prometheus/protobuf 链）。但 0.x 的 minor 升级即 breaking change，
 
 ### 3.3 升级验收标准（届时执行）
 
-1. 编译通过 + 全量门禁绿（524 单测、clippy、22 门）。
+1. 编译通过、全量门禁通过；当前测试口径见 [质量基线](QUALITY_BASELINE.md)。
 2. Windows 300s+ 存活实测（OPT-R14 方法复用）。
 3. 端到端压测复跑（`tools/bench_gateway.py`），QPS 不低于本次基线。
 4. `cargo deny check` + `cargo audit` 全绿（含 unmaintained 重 triage）。
@@ -317,3 +317,15 @@ advisories 仍由 cargo deny 覆盖"。
 
 **验证**：连续 3 次 exit 0（稳定）；删掉 0410 的 ignore ⇒ 判红并指名
 `RUSTSEC-2026-0410`（判别力）；`unused-ignored-advisory = "deny"` 保证豁免不会变僵尸。
+
+## 11. 2026-12-06：定向修复锁文件与直接依赖
+
+| 发现 | 处置 |
+| --- | --- |
+| `url` / RUSTSEC-2026-0592 | `2.5.8` → `2.5.9`，并更新所需的 `form_urlencoded` 至 `1.2.3` |
+| `quinn-proto` / RUSTSEC-2026-0523、0524 | `0.11.18` → `0.11.19` |
+| `quinn-udp` / RUSTSEC-2026-0538 | `0.5.15` → `0.5.16` |
+| `pin-project-lite` 版本撤回 | `0.2.17` → `0.2.19` |
+| `chrono` / RUSTSEC-2026-0543（维护状态） | 网关与 ClickHouse 适配改用 `time`；`pingora-core` 仍传递依赖 `chrono`，按现有策略报告，不新增豁免 |
+
+`cargo-deny` 和使用同一份本地公告库的 `cargo-audit` 均已实跑通过。原有 §10 豁免不变；这不表示传递依赖已全部迁移，也不证明其他公告库快照的结果。ClickHouse 表定义不变，本机隔离容器验证了按 trace ID 查回 UTC `DateTime64(3)` 毫秒值。

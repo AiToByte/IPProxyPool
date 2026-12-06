@@ -1,8 +1,8 @@
 //! Verify the Admin → node registry → routing commit boundary on disk failure.
 
 use super::{send_json, test_node, test_state};
-use crate::admin::{router, AdminState};
-use crate::node_registry::NodeRegistry;
+use crate::admin::{dto::registry_error_response, router, AdminState};
+use crate::node_registry::{NodeRegistry, RegistryError};
 use axum::http::StatusCode;
 use std::{fs, path::PathBuf, sync::Arc};
 
@@ -112,4 +112,61 @@ async fn reweight_does_not_publish_when_node_file_write_fails() {
         Some(r#"{"weight":0}"#),
     )
     .await;
+}
+
+#[test]
+fn apply_failure_returns_only_the_generic_500() {
+    let (status, axum::Json(body)) = registry_error_response(RegistryError::Apply(
+        "private apply diagnostic for test only".into(),
+    ));
+
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(
+        serde_json::to_value(body).expect("serialize error response"),
+        serde_json::json!({"error": "Internal server error", "code": 500})
+    );
+}
+
+/// The child runs the same test with its own process-global logger. The
+/// authenticated request still checks the generic response and unchanged state.
+#[tokio::test]
+async fn persistence_failure_keeps_details_in_server_log() {
+    const CHILD: &str = "IPP_ADMIN_PERSISTENCE_LOG_CHILD";
+    if std::env::var_os(CHILD).is_some() {
+        env_logger::Builder::new()
+            .filter_level(log::LevelFilter::Error)
+            .try_init()
+            .expect("child process owns the logger");
+        assert_persist_failure_does_not_publish("DELETE", "/api/v1/nodes/203.0.113.10:8080", None)
+            .await;
+        return;
+    }
+
+    let output = std::process::Command::new(std::env::current_exe().expect("test executable"))
+        .args([
+            "--exact",
+            "admin::tests::node_persistence::persistence_failure_keeps_details_in_server_log",
+            "--nocapture",
+            "--test-threads=1",
+        ])
+        .env(CHILD, "1")
+        .output()
+        .expect("run isolated logger test");
+    let log = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        output.status.success(),
+        "isolated logger test failed: {log}
+{}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    assert!(
+        log.lines().any(|line| {
+            line.contains(
+                "[Admin] node registry error: node registry persistence failed: atomic rename ",
+            ) && line.contains("ipp-admin-persistence-")
+                && line.contains("nodes.json.tmp.")
+                && line.contains("nodes.json:")
+        }),
+        "expected the Admin error log to retain the rename stage and both paths: {log}"
+    );
 }
