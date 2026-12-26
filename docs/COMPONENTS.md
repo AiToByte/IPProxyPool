@@ -106,6 +106,15 @@ R1 将主池和索引作为同一快照发布。一次选路尝试只借用一�
 R2 按节点实例回写主动健康；发布与回写校验共用写锁，选路不取该锁。
 FreePool 的人工禁用跨空轮次保留，直到重新启用或进程重启。
 
+### 1.6 `tenant` 内部子模块（D1 单进程职责迁移）
+
+`tenant.rs` 保留租户门面、准入状态与向现有调用方的再导出；不改变计价、Redis schema、Admin/API 契约或关停所有权。子模块测试数仍计入父模块行。
+
+| 子模块 | 职责 | 关键 API |
+|--------|------|----------|
+| `tenant/settlement.rs` | 计价和 exactly-once、取消安全结算 guard | `TenantSettlement/price_per_gb` |
+| `tenant/storage.rs` | Redis 后端、持久记录编解码、恢复和 dirty flush 算法 | `Store/PersistedTenant/RestoreReport` |
+
 ### 1.2 `free_pool` 内部子模块（OPT-R18 P2-1 第二批拆分）
 
 `free_pool` 模块曾是 3727 行的单文件（抓取源＋两级质检＋注册表状态＋后台 worker
@@ -348,6 +357,24 @@ Active health and per-domain quarantine remain independently updated.
 R2 scopes probe feedback to a node instance and serializes validation and writes
 with publication. Selection does not take this lock. Manual free-group disable
 survives empty refreshes until explicit re-enable or process restart.
+
+### 1.6 `tenant` internal submodules (D1 single-process responsibility split)
+
+`tenant.rs` remains the tenant facade and owns admission state, re-exporting existing paths. Pricing, Redis schema, Admin/API contracts, and shutdown ownership remain unchanged. Child tests are folded into the `tenant.rs` row above.
+
+| Submodule | Responsibility | Key APIs |
+|-----------|----------------|----------|
+| `tenant/settlement.rs` | Pricing and exactly-once cancellation-safe settlement guard | `TenantSettlement/price_per_gb` |
+| `tenant/storage.rs` | Redis backend, persisted-record codec, restore and dirty-flush algorithm | `Store/PersistedTenant/RestoreReport` |
+
+### 1.6 `tenant` internal submodules (D1 single-process responsibility split)
+
+`tenant.rs` remains the tenant facade and owns admission state, re-exporting existing paths. Pricing, Redis schema, Admin/API contracts, and shutdown ownership remain unchanged. Child tests are folded into the `tenant.rs` row above.
+
+| Submodule | Responsibility | Key APIs |
+|-----------|----------------|----------|
+| `tenant/settlement.rs` | Pricing and exactly-once cancellation-safe settlement guard | `TenantSettlement/price_per_gb` |
+| `tenant/storage.rs` | Redis backend, persisted-record codec, restore and dirty-flush algorithm | `Store/PersistedTenant/RestoreReport` |
 
 ### 1.2 `free_pool` internal submodules (OPT-R18 P2-1, second batch)
 

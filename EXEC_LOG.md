@@ -1647,3 +1647,30 @@ ode.addr.clone()）需改臂表键生命周期，留待独立立项。
 - **验证**：`cargo fmt --check` exit 0；`cargo clippy --locked --workspace --all-targets -- -D warnings` exit 0；`cargo test --locked --workspace` **421 passed / 0 failed / 10 ignored**；`check_components_docs` 26 模块 / 431 = 421+10；`check_doc_consistency` tests=421 / live=6。
 - **未验证（如实登记）**：真实 TLS 握手下的 fail-open 活流量复现未跑，证据为框架源码；Host 含端口时的 SNI 形态属既有契约，本轮未改。
 - **本轮遗留（非本步引入）**：22 道 Python 门中 `check_supply_chain.py` 判红；本地 RustSec DB 快照新增 3 条 quinn 公告（RUSTSEC-2026-0523/0524 quinn-proto 0.11.18、RUSTSEC-2026-0538 quinn-udp 0.5.15），`cargo deny` OK 而 `cargo audit` 报 3 vulnerabilities。本轮未动 Cargo.toml/Cargo.lock/deny.toml，按「一次只做一个步骤、供应链单独论证可达性」另立待办，不在本步混入豁免或升级。
+
+---
+
+## 2026-12-26 — R2 degraded CONNECT setup 诊断复测（控制未达标，停止 ABBA）
+
+- **范围**：在已授权 Linux 主机 `11.8.0.5` 上，仅以项目专属 label 创建隔离 upstream/client/gateway 容器，回环固定上游、无宿主机端口映射、Redis 明确不可用。只测历史基线镜像 `bf15d3c` 的 degraded CONNECT setup；未连接、停止、重启或修改任何既有业务容器/服务。使用已锁定镜像 ID；client 单核绑定且无冗余 CPU quota。
+- **控制结果**：固定 8 并发、2 秒预热、14 秒窗口，四窗口吞吐约 715.43、721.21、721.36、745.64 ops/s；P99 约 4.750、4.661、4.531、4.504 ms。吞吐 spread **4.19%**（门槛 ≤3%），P99 spread **5.34%**（门槛 ≤5%），client/gateway/upstream `nr_throttled` 增量均为 0。控制不合格，runner 按门禁停止，**没有运行 ABBA**。
+- **逐核诊断**：采集 72 核 `/proc/stat`，每窗口全部 CPU 核均有覆盖。client `cpu10` 与 upstream `cpu8` 平均忙碌率约 58%–59%；各窗口最忙核心平均忙碌率约 66.49%、59.97%、99.93%、99.27%。最忙核心接近满载出现在窗口 3、4，而其 P99 更低；没有观察到忙碌率与 P99 的简单同向关系。该采样不能确定具体进程级调度因果，也不能据此归咎背景负载或 R2 实现。
+- **隔离与清理**：本轮证据目录 `/root/IPProxyPool-test-artifacts/r2-matrix.L6Scj8Bb`；本轮 label 的容器只读查询为空，runner `remaining.txt` 为空。未进行全主机清理；项目工作树没有生产代码改动。
+- **结论**：该 degraded CONNECT setup 控制仍不合格，版本性能不可归因；R2 六场景性能门禁仍未整体放行。保留失败控制与逐核原始证据，不挑选/拼接其它轮次、不放宽原阈值、不继续抽样直到偶然达标。后续如需重开，先审批一份独立且预先固定的测量设计和停止规则。
+
+## 2026-12-26 — D1 范围评审决议
+
+- 用户明确批准 D1 **独立于 R2 性能整体放行实施**。该决议只豁免 D1 的阶段前置，不改变 R2 状态，不构成 R2 性能通过，也不允许 D1 测试替代 R2 性能证据。
+- 接受既有 D1 范围：单进程租户职责迁移；保持 `crate::tenant` facade、现有调用签名、HTTP/OpenAPI、Redis 键/字段、定价、准入顺序和进程级关停所有权；不做跨实例账本，不顺手改变 CONNECT、路由或遥测行为。
+- 接受顺序：先冻结迁移前基线；先 storage 与对应测试，再 settlement 与对应测试；补齐取消/重试、CONNECT 部分用量、Admin drain、恢复和最终刷盘回归。若需改变行为则停止并另行评审。
+- 接受验收：针对性与全量串行测试、fmt、严格 Clippy、覆盖率防回退、Redis/API/lifecycle 契约核对和独立 code review；本地 Windows 测试不得外推为 Linux 性能放行。
+- 工作区沿用评审时状态，保留已有 R2 文档记录及未跟踪 `docs/草稿.md`；不提交、不推送。本条仅记录范围决议，不代表 D1 实施已经开始或完成。
+
+## 2026-12-26 — D1 租户 storage / settlement 职责迁移
+
+- **实现**：新增 `gateway/src/tenant/storage.rs`，将 Store、Redis/Recording 后端、PersistedTenant codec、恢复与 dirty flush 算法迁出；新增 `gateway/src/tenant/settlement.rs`，迁出价格表与 cancellation-safe exactly-once TenantSettlement。`tenant.rs` 保留 manager/admission 和原 facade 路径；既有可见的 `price_per_gb`、`PRICE_*`、`PersistedTenant`、`Store`、`RestoreReport` 路径保留。没有改业务算法、Redis key/field、调用签名、HTTP/OpenAPI、关停所有权，也没有引入跨实例账本。
+- **基线**：迁移前 `cargo test --manifest-path gateway/Cargo.toml --locked --all-targets -- --test-threads=1`：537 tests，526 passed / 11 ignored / 0 failed；`tenant::tests::` 为 38 passed / 1 ignored。
+- **验证**：拆分后同一全量串行命令仍为 526 passed / 11 ignored / 0 failed，`gateway/tests/redis_startup.rs` 11 passed；`cargo fmt --manifest-path gateway/Cargo.toml -- --check`、`cargo clippy --manifest-path gateway/Cargo.toml --locked --all-targets -- -D warnings` 通过。`tools/check_components_docs.py --self-test` 通过：31 modules，单测合计 537 与基线一致，新增中英文 tenant 子模块表。
+- **覆盖率**：`cargo llvm-cov --manifest-path gateway/Cargo.toml --locked --summary-only -- --test-threads=1` 得行覆盖率 78.97%；既有基线 78.98%，下降 0.01 个百分点，在防回退容差内，但仍低于 80% 目标。
+- **审查**：独立审查未发现行为、facade、cfg(test)、存储不变量或 settlement 生命周期问题；按审查建议收敛了 RecordingBackend 的重复 `#[cfg(test)]` 属性，并保留了先前 public tenant 路径的 public re-export。
+- **边界/状态**：仅 Windows 本地测试与静态门禁；没有运行 Linux 性能测试，不把本次结果外推为 R2 性能放行。原有未跟踪 `docs/草稿.md` 未触碰；R2 既有记录保留；未提交、未推送。
