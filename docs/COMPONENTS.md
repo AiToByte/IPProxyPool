@@ -115,6 +115,15 @@ FreePool 的人工禁用跨空轮次保留，直到重新启用或进程重启�
 | `tenant/settlement.rs` | 计价和 exactly-once、取消安全结算 guard | `TenantSettlement/price_per_gb` |
 | `tenant/storage.rs` | Redis 后端、持久记录编解码、恢复和 dirty flush 算法 | `Store/PersistedTenant/RestoreReport` |
 
+### 1.7 `connect` 内部子模块（D2 职责拆分）
+
+`connect.rs` 保留 CONNECT facade、listener 装配、准入/结算/lifecycle guards 与建链编排。协议边界、relay 半关闭、预读和字节计量行为不变；子模块测试仍计入父模块行。
+
+| 子模块 | 职责 | 关键 API |
+|--------|------|----------|
+| `connect/protocol.rs` | authority/request 解析、头部读取、HTTP 上游 CONNECT 握手与错误响应 | `ConnectTarget/ConnectRequest/parse_connect_authority/connect_http_upstream` |
+| `connect/relay.rs` | Metered 双向隧道 relay、半关闭和成功写入计量 | `RelayUsage/relay_metered` |
+
 ### 1.2 `free_pool` 内部子模块（OPT-R18 P2-1 第二批拆分）
 
 `free_pool` 模块曾是 3727 行的单文件（抓取源＋两级质检＋注册表状态＋后台 worker
@@ -374,9 +383,14 @@ survives empty refreshes until explicit re-enable or process restart.
 | Submodule | Responsibility | Key APIs |
 |-----------|----------------|----------|
 | `tenant/settlement.rs` | Pricing and exactly-once cancellation-safe settlement guard | `TenantSettlement/price_per_gb` |
-| `tenant/storage.rs` | Redis backend, persisted-record codec, restore and dirty-flush algorithm | `Store/PersistedTenant/RestoreReport` |
+### 1.7 `connect` internal submodules (D2 responsibility split)
 
-### 1.2 `free_pool` internal submodules (OPT-R18 P2-1, second batch)
+`connect.rs` remains the CONNECT facade, listener composition, admission/settlement/lifecycle guards, and setup orchestration. Protocol boundaries, relay half-close, prefetched-byte, and byte-accounting behavior remain unchanged; child tests stay folded into the parent row.
+
+| Submodule | Responsibility | Key APIs |
+|-----------|----------------|----------|
+| `connect/protocol.rs` | Authority/request parsing, header reads, HTTP upstream CONNECT handshake and error responses | `ConnectTarget/ConnectRequest/parse_connect_authority/connect_http_upstream` |
+| `connect/relay.rs` | Metered bidirectional tunnel relay, half-close, and successful-write accounting | `RelayUsage/relay_metered` |
 
 The `free_pool` module used to be a 3727-line single file (fetch sources + two-stage
 verify + registry state + background worker all mixed together). It is now the

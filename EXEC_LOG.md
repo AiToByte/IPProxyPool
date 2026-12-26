@@ -1674,3 +1674,13 @@ ode.addr.clone()）需改臂表键生命周期，留待独立立项。
 - **覆盖率**：`cargo llvm-cov --manifest-path gateway/Cargo.toml --locked --summary-only -- --test-threads=1` 得行覆盖率 78.97%；既有基线 78.98%，下降 0.01 个百分点，在防回退容差内，但仍低于 80% 目标。
 - **审查**：独立审查未发现行为、facade、cfg(test)、存储不变量或 settlement 生命周期问题；按审查建议收敛了 RecordingBackend 的重复 `#[cfg(test)]` 属性，并保留了先前 public tenant 路径的 public re-export。
 - **边界/状态**：仅 Windows 本地测试与静态门禁；没有运行 Linux 性能测试，不把本次结果外推为 R2 性能放行。原有未跟踪 `docs/草稿.md` 未触碰；R2 既有记录保留；未提交、未推送。
+
+
+## 2026-12-26 — D2 CONNECT 内部模块职责拆分
+
+- **范围**：将 `gateway/src/connect.rs` 内的 CONNECT 协议解析/HTTP 上游握手与 metered relay 搬迁到 `gateway/src/connect/protocol.rs`、`gateway/src/connect/relay.rs`。`connect.rs` 保留 facade、`ConnectServerApp` 装配/准入/建链编排、Admission/Settlement/Tunnel guards、`EstablishedTunnel` 与 `ServerApp` 实现。`crate::connect::{ConnectTarget, parse_connect_authority, ConnectServerApp}` 原路径保持。
+- **行为契约**：没有改变请求解析、16 KiB 头部上限、预读字节、HTTP/SOCKS 上游选择、错误状态映射、成功写入计数、双向 relay/半关闭、10s setup、60s idle、3600s max lifetime、取消和 drain/shutdown 行为。`EstablishedTunnel` guard 字段顺序与析构语义未调整；CONNECT 自有 `SettlementGuard` 未与 D1 `TenantSettlement` 合并。
+- **基线/回归**：拆分前 `cargo test --manifest-path gateway/Cargo.toml --locked connect::tests -- --test-threads=1`：28 passed / 0 failed。拆分后相同定向用例 28 passed / 0 failed；全量串行 `cargo test --manifest-path gateway/Cargo.toml --locked --all-targets -- --test-threads=1`：526 passed / 11 ignored / 0 failed；`gateway/tests/redis_startup.rs` 11 passed。
+- **验证**：`cargo fmt --manifest-path gateway/Cargo.toml -- --check`、严格 Clippy（`--all-targets -- -D warnings`）、Admin `npm --prefix web/admin run build` 通过；组件文档 self-test 通过（31 modules、537 tests，并验证 nested module 登记负例）。
+- **审查**：独立 Rust review 未报告具体问题；复核重点为 facade re-export、relay 半关闭、预读/计量、idle timeout 与 cancellation/drop 语义。
+- **范围边界**：仅 Windows 本地行为与构建验证；没有运行 Linux 性能测试。R2 degraded CONNECT 证据仍 inconclusive、R2 整体性能门禁仍未放行。本次没有提交或推送。
