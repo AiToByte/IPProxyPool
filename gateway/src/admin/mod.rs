@@ -26,7 +26,7 @@ use crate::metrics::{
     MetricsRegistry, ProtoStat, SourceRefresh, SuspendedStat, VerifyStat,
 };
 use crate::model::{EgressProto, ProxyNode};
-use crate::node_registry::{NodeRegistry, RegistryError, MAX_WEIGHT};
+use crate::node_registry::{NodeRegistry, RegistryError};
 use crate::router::{NodeFilter, RouterEngine};
 use crate::tenant::{TenantDetail, TenantManager, TenantSummary};
 
@@ -334,6 +334,7 @@ mod handlers_node;
 mod handlers_ops;
 mod handlers_tenant;
 mod mw;
+mod node_commands;
 
 use handlers_node::*;
 use handlers_ops::*;

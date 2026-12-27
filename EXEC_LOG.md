@@ -1684,3 +1684,11 @@ ode.addr.clone()）需改臂表键生命周期，留待独立立项。
 - **验证**：`cargo fmt --manifest-path gateway/Cargo.toml -- --check`、严格 Clippy（`--all-targets -- -D warnings`）、Admin `npm --prefix web/admin run build` 通过；组件文档 self-test 通过（31 modules、537 tests，并验证 nested module 登记负例）。
 - **审查**：独立 Rust review 未报告具体问题；复核重点为 facade re-export、relay 半关闭、预读/计量、idle timeout 与 cancellation/drop 语义。
 - **范围边界**：仅 Windows 本地行为与构建验证；没有运行 Linux 性能测试。R2 degraded CONNECT 证据仍 inconclusive、R2 整体性能门禁仍未放行。本次没有提交或推送。
+## 2026-12-27 — D3 控制面命令与持久目录职责拆分
+
+- **范围**：新增 `gateway/src/admin/node_commands.rs`，集中节点新增、删除、provider+country 整组调权的 registry/router 协调；新增 `gateway/src/node_registry/storage.rs`，迁移节点文件 schema、原子写入、恢复、归一化与字段校验。`node_registry.rs` 与 Admin HTTP handler 保持 facade/API 路径。
+- **契约**：保留 `crate::node_registry` 原有公开常量和函数再导出、Admin HTTP/OpenAPI/DTO/status、托管目录与 FreePool/runtime pool 区分、落盘失败不发布、apply 失败尽力回滚、显式正权重可重新启用而自动调权不唤醒零权重组；租户 PATCH、隔离、FreePool、Router 快照和多实例事务未改。
+- **基线**：迁移前全量 Rust 串行测试 526 passed / 11 ignored / 0 failed；NodeRegistry 定向 14/14；Admin persistence 定向 5/5。
+- **验证**：拆分后全量 Rust 串行测试 526 passed / 11 ignored / 0 failed；Redis 启动集成 11/11；严格 Clippy、fmt、Admin build、组件文档 self-test（31 modules/537 tests）通过。
+- **审查**：独立 Rust review 未发现行为回归；修复并保留原 `crate::node_registry` 三个公开常量的 facade re-export。
+- **边界**：仅 Windows 本地结构/行为验证；T1 生产可信化、Linux 容量/长稳/SLO/回滚演练和 R2 degraded CONNECT 性能证据仍独立未闭环。未提交或推送。

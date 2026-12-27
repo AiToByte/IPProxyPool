@@ -46,7 +46,7 @@
 | `socks_bridge.rs` | 8 | SOCKS 翻译桥：显式 socks 请求出站＋hop 过滤＋body 上限 | `SocksBridge/BridgeRequest/BridgeResponse` |
 | `socks_handshake.rs` | 12 | 握手：RFC1928/1929＋SOCKS4/4a＋greeting-only | `establish/greet_only` |
 | `admin/mod.rs` | 30 | Admin REST 面：:9092 独立服务；公开 `/livez`/`/readyz` 探针；`/api/v1/*` 统一认证；tenant balance/active mutation 接入 drain admission | `AdminState/router/RuntimeHealthState` |
-| `node_registry.rs` | 14 | 控制面节点注册表：运行时增删＋原子持久化（进程重启不丢） | `NodeRegistry/is_free_provider/path_from_env/RegistryError` |
+| `node_registry.rs` | 14 | 控制面节点注册表 facade：运行时增删、托管目录与原子持久化编排 | `NodeRegistry/is_free_provider/path_from_env/RegistryError` |
 | `janitor.rs` | 3 | 淘汰计数助手：四处 sweep 共用一份「淘汰并报数」逻辑 | `removed_count` |
 | `redis_shard.rs` | 9 | Redis Stream 分片预留（默认 1 分片＝行为逐字节不变） | `RedisStreamSharder/TELEMETRY_STREAM_BASE` |
 | `net_connector.rs` | 2 | 传输层连接器抽象：默认 tokio，Linux 预留 io_uring 接入点 | `TcpConnector/TokioTcpConnector` |
@@ -123,6 +123,14 @@ FreePool 的人工禁用跨空轮次保留，直到重新启用或进程重启�
 |--------|------|----------|
 | `connect/protocol.rs` | authority/request 解析、头部读取、HTTP 上游 CONNECT 握手与错误响应 | `ConnectTarget/ConnectRequest/parse_connect_authority/connect_http_upstream` |
 | `connect/relay.rs` | Metered 双向隧道 relay、半关闭和成功写入计量 | `RelayUsage/relay_metered` |
+
+### 1.8 `node_registry` 内部子模块（D3 持久化职责拆分）
+
+`node_registry.rs` 保留注册表 facade、读改写串行化和 Router apply 编排；文件 schema、原子写入、恢复与字段校验归入私有 storage 子模块，外部路径不变。
+
+| 子模块 | 职责 | 关键 API |
+|--------|------|----------|
+| `node_registry/storage.rs` | 节点文件 schema、原子写入、恢复、归一化和字段校验 | `NodesFile/PersistedNode/write_nodes_atomic` |
 
 ### 1.2 `free_pool` 内部子模块（OPT-R18 P2-1 第二批拆分）
 
@@ -232,6 +240,7 @@ GeoIP / 免费线漏斗）。**段序即输出序**，调整会改变抓取端�
 | `admin/dto.rs` | 请求/响应 DTO 与错误体构造；领域→传输的唯一转换点 | `ErrorResponse/error_response/NodeView/node_view/AddNodeRequest/ApiError` |
 | `admin/mw.rs` | 三层中间件：访问审计、认证（fail-closed）、未匹配端点 404 | `audit_logging/auth_middleware/api_not_found_fallback` |
 | `admin/handlers_node.rs` | 节点：列举/新增/详情/删除/调权/隔离/解隔离 | `list_nodes_handler/add_node_handler/patch_node_weight_handler/post_node_quarantine_handler` |
+| `admin/node_commands.rs` | 节点变更命令适配：协调 registry 持久化与 Router 发布顺序 | `NodeCommands/add/remove/set_group_weight` |
 | `admin/handlers_tenant.rs` | 租户：列举/详情/余额/启停 | `list_tenants_handler/get_tenant_handler/patch_tenant_balance_handler` |
 | `admin/handlers_ops.rs` | 运维面：健康、OpenAPI、免费池看板、断路器 | `health_handler/openapi_handler/list_free_pool_summary_handler/get_circuit_handler` |
 | `admin/tests.rs` | Admin 主测试模块及共享夹具 | — |
@@ -302,7 +311,7 @@ Redis 7（6379）/ ClickHouse 24（8123）/ Prometheus 2.53（9090）/ Grafana 1
 | `socks_bridge.rs` | 8 | SOCKS egress bridge: explicit-socks requests + hop filter + body cap | `SocksBridge/BridgeRequest/BridgeResponse` |
 | `socks_handshake.rs` | 12 | Handshake: RFC1928/1929 + SOCKS4/4a + greeting-only | `establish/greet_only` |
 | `admin/mod.rs` | 30 | Admin REST surface: standalone :9092, public `/livez`/`/readyz` probes, `/api/v1/*` authentication, tenant balance/active writes join drain admission | `AdminState/router/RuntimeHealthState` |
-| `node_registry.rs` | 14 | Control-plane node registry: runtime add/remove + atomic persistence (survives restart) | `NodeRegistry/is_free_provider/path_from_env/RegistryError` |
+| `node_registry.rs` | 14 | Control-plane node registry facade: runtime mutations, managed catalog, and atomic persistence orchestration | `NodeRegistry/is_free_provider/path_from_env/RegistryError` |
 | `janitor.rs` | 3 | Eviction-count helper: one shared "evict and report" path for four sweeps | `removed_count` |
 | `redis_shard.rs` | 9 | Redis Stream sharding scaffold (1 shard by default = byte-identical behaviour) | `RedisStreamSharder/TELEMETRY_STREAM_BASE` |
 | `net_connector.rs` | 2 | Transport connector abstraction: tokio today, io_uring hook on Linux | `TcpConnector/TokioTcpConnector` |
@@ -391,6 +400,14 @@ survives empty refreshes until explicit re-enable or process restart.
 |-----------|----------------|----------|
 | `connect/protocol.rs` | Authority/request parsing, header reads, HTTP upstream CONNECT handshake and error responses | `ConnectTarget/ConnectRequest/parse_connect_authority/connect_http_upstream` |
 | `connect/relay.rs` | Metered bidirectional tunnel relay, half-close, and successful-write accounting | `RelayUsage/relay_metered` |
+
+### 1.8 `node_registry` internal submodules (D3 persistence responsibility split)
+
+`node_registry.rs` remains the registry facade, read-modify-write serialization, and Router apply orchestration; file schema, atomic writes, restore, and field validation live in a private storage submodule while external paths remain unchanged.
+
+| Submodule | Responsibility | Key APIs |
+|-----------|----------------|----------|
+| `node_registry/storage.rs` | Node-file schema, atomic writes, restore, normalization, and field validation | `NodesFile/PersistedNode/write_nodes_atomic` |
 
 The `free_pool` module used to be a 3727-line single file (fetch sources + two-stage
 verify + registry state + background worker all mixed together). It is now the
@@ -511,6 +528,7 @@ The Admin module used to be 1791 lines with route registration, middleware, and 
 | `admin/dto.rs` | Request/response DTOs and error-body construction; the single domain→wire conversion point | `ErrorResponse/error_response/NodeView/node_view/AddNodeRequest/ApiError` |
 | `admin/mw.rs` | Three middleware layers: access audit, auth (fail-closed), unmatched-endpoint 404 | `audit_logging/auth_middleware/api_not_found_fallback` |
 | `admin/handlers_node.rs` | Nodes: list/add/detail/delete/reweight/quarantine/unquarantine | `list_nodes_handler/add_node_handler/patch_node_weight_handler/post_node_quarantine_handler` |
+| `admin/node_commands.rs` | Node mutation command adapter coordinating registry persistence and router publication order | `NodeCommands/add/remove/set_group_weight` |
 | `admin/handlers_tenant.rs` | Tenants: list/detail/balance/active | `list_tenants_handler/get_tenant_handler/patch_tenant_balance_handler` |
 | `admin/handlers_ops.rs` | Ops surface: health, OpenAPI, free-pool dashboard, circuit breaker | `health_handler/openapi_handler/list_free_pool_summary_handler/get_circuit_handler` |
 | `admin/tests.rs` | Main Admin test module and shared fixtures | — |

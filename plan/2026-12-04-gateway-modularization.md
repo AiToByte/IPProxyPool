@@ -33,7 +33,7 @@
 | R2 | R1 | 节点生命周期与动态健康结果匹配 | 旧探测不写入已替换节点；运维零权重与隔离仍有效 | 生命周期标识改动 |
 | D1 | G5、D1 范围评审已批准（2026-12-26）；不依赖 R2 性能整体放行 | 租户准入、结算、存储模块；仅职责迁移，不改变业务行为 | 取消、重试、关停与恢复语义一致；跨实例账本另行评审 | 租户模块迁移 |
 | D2 | protocol 与 relay 内部职责已拆分；Windows CONNECT 定向测试 28/28、全量串行测试 526 passed / 11 ignored、Redis 启动集成 11/11、严格 Clippy、fmt 与组件文档门通过；R2 性能仍 inconclusive 且未放行 | facade、半关闭、预读、错误映射、计量与 lifecycle guard 保持原契约 |
-| D3 | R1, D1 接口约定 | 控制面变更接口和持久目录所有权 | 管理契约兼容；持久化失败不发布；调权尊重禁用 | 控制面命令适配 |
+| D3 | R1, D1 接口约定 | Admin 节点命令适配层 + `NodeRegistry` 私有 storage 子模块；仅内部职责迁移 | 管理契约兼容；落盘失败不发布；apply 失败尽力回滚；调权尊重禁用 | 命令适配与存储模块迁移 |
 | D4 | R1, R2 | FreePool 探测与发布证据 | 完整来源集合、FullCheck 时间、发布代号和伪名化记录；目标网络对照另行采集 | 证据投影 |
 | D5 | G5 | 遥测事件、发布、存储适配与健康反馈分层 | 压力与降级下请求延迟稳定；事件兼容；记录丢弃与积压 | 单个消费者或适配器 |
 | D6 | D3 API 契约 | 管理 UI 领域边界和 OpenAPI 校验 | 前端构建与关键交互测试 | 单个 UI 功能模块 |
@@ -60,7 +60,7 @@
 | R2 | 实现与专项回归通过；性能矩阵部分通过、整体未放行 | `bf15d3c → e27f2e2`：按持续基线协议完成 5 个场景 ABBA，其中 4 个达标；Redis 不可用 CONNECT 建链控制 P99 波动仍 6.29%，未做 ABBA。每轮重启协议下该场景控制亦超限。详见本文件 R2 性能记录及 `gateway/target/ipp-r2*` |
 | D1 | storage 与 settlement 职责拆分已实现；Windows 全量测试、严格 Clippy 和组件文档门通过；覆盖率 78.97%（既有基线 78.98%，下降 0.01 个百分点） | 保留 facade、行为/API/Redis/lifecycle 契约；独立审查无行为或编译问题，细节见 2026-12-26 D1 执行记录 |
 | D4 | 本地证据投影已实现；目标网络证据待采集 | 3 项 D4 回归通过；Linux G5/R1 基线门禁已完成，整体候选放行仍须 R2 与目标网络专项 |
-| D3 | 落盘失败回归已通过；控制面拆分未开始 | Admin 新增、删除、调权在落盘失败时均不发布新路由代 |
+| D3 | Admin command adapter + NodeRegistry storage split implemented; Windows full serial tests 526 passed / 11 ignored, Redis startup 11/11, strict Clippy, fmt, Admin build and component docs gate pass; T1/R2 independent gates remain open | HTTP/OpenAPI, facade exports, storage schema, persist-before-publish, apply rollback, group weight and tenant PATCH semantics preserved |
 | D2 | protocol 与 relay 内部职责已拆分；Windows CONNECT 定向测试 28/28、全量串行测试 526 passed / 11 ignored、Redis 启动集成 11/11、严格 Clippy、fmt 与组件文档门通过；R2 性能仍 inconclusive 且未放行 | facade、半关闭、预读、错误映射、计量与 lifecycle guard 保持原契约 |
  |
 
@@ -270,6 +270,17 @@ Redis 可用，复用原版客户端分段方法与 CPU 绑定，连续四次启
 | 4 | 804.14 | 6.878 |
 
 同镜像最高值相对最低值的差幅为吞吐 7.86% 和 P99 43.74%，分别大于 3% 和 5% 的门槛。这些读数描述本轮环境在同一个版本下的波动，不用于扣减版本差幅。两版分段诊断尚未把先前超限归因到路由实现；本轮没有修改生产代码。G5/R1 维持待放行，D1 仍等待 G5。在更稳定的 Linux 环境先运行同镜像对照以检查测量能否区分门槛，再按原门槛比较版本。原始同镜像结果在 `gateway/target/ipp-g5-aa-1220/`，本轮诊断容器均已清理。
+
+## D3 范围评审决议（2026-12-26）
+
+- **用户决策**：D3 包含 Admin 内部节点命令适配层抽取，以及 `NodeRegistry` 持久化 helper 的私有 storage 子模块拆分；调权语义沿用现状；接受现有持久化保证边界；租户 PATCH 不纳入 D3 变更。
+- **范围**：抽取节点新增、删除、整组调权的 Admin 协调层；`NodeRegistry` 继续唯一拥有托管目录、路径与读改写串行化，磁盘 schema、原子写入 helper 可迁到其私有子模块。`crate::node_registry` facade、公开方法、Admin HTTP/OpenAPI/DTO/status、Router 快照接口均保持不变。
+- **调权契约**：provider+country 组操作；只持久化托管目录成员，但应用到 Router 当前整组。操作员显式提交正权重可重新启用免费组；自动调权不得唤醒零权重组。
+- **持久化边界**：落盘失败时不得调用 Router apply/发布；Router apply 失败后尽力回滚文件并返回失败，回滚失败时日志说明可能发生磁盘/内存不一致。D3 不扩大到强崩溃一致性或多进程共享文件事务。
+- **排除项**：租户 PATCH 仍代表内存更新/按需标脏，不表示 Redis 已确认；drain 时可读、不可写。隔离 API、FreePool、Router R1/R2 快照实现、多实例配置/RBAC/账本不纳入。
+- **T1 关系**：D3 是本地单进程职责迁移，不代表 T1 生产可信化通过。容量与长稳、当前候选 Linux 生命周期、生产 SLO/告警/错误预算/runbook/回滚演练、依赖故障/恢复/积压/强杀恢复等仍独立未闭环；R2 degraded CONNECT 仍 inconclusive。
+- **实施/验收**：迁移前冻结全量 Rust 基线；先由既有公开 API/Admin 集成回归冻结落盘失败、apply 回滚、调权 disabled 语义，再拆 storage helper，之后抽取 Admin command adapter。每一切片保持测试通过。最终运行 fmt、严格 Clippy、全量串行测试、Admin build、组件文档与覆盖率防回退门禁，并完成独立 Rust review。无需为纯搬迁人为制造业务行为 RED；若扩大行为，必须先写并实际验证目标 RED。
+- **工作区边界**：范围评审只更改本计划文件；后续实现不得碰未跟踪草稿、R2 历史记录或无关文件；未单独要求前不提交、不推送。
 
 ## D3 节点目录落盘失败回归
 

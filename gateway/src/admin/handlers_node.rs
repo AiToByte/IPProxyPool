@@ -4,7 +4,7 @@
 //! 再做动作。**幂等**是有意设计：解隔离对未隔离节点也返回 200，调权对相同权重
 //! 也返回 200——管理后台的重试不该因为"已经是目标状态"而报错。
 
-use super::dto::{node_view, registry_error_response};
+use super::dto::node_view;
 use super::*;
 
 /// GET `/api/v1/nodes` —— 列举代理节点（支持 `?tier=...&country=...&proto=...`）。
@@ -88,18 +88,9 @@ pub(super) async fn add_node_handler(
     .with_proto(proto);
 
     // 实时池判重（含 free-* 与测试注入）；registry 只覆盖托管节点。
-    if state.router.get_node_by_addr(&node.addr).is_some() {
-        return Err(error_response(
-            StatusCode::CONFLICT,
-            format!("node {} already exists", node.addr),
-        ));
-    }
-
-    let added = state
-        .nodes
-        .add(node, |n| state.router.add_node(n.clone()))
-        .await
-        .map_err(registry_error_response)?;
+    let added = super::node_commands::NodeCommands::new(&state)
+        .add(node)
+        .await?;
 
     log::info!(
         "[Admin] node added: {} provider={} tier={} country={} proto={:?}",
@@ -166,39 +157,8 @@ pub(super) async fn delete_node_handler(
     State(state): State<AdminState>,
     Path(addr): Path<String>,
 ) -> Result<Json<RemoveNodeResponse>, ApiError> {
-    let Some(existing) = state.router.get_node_by_addr(&addr) else {
-        return Err(error_response(
-            StatusCode::NOT_FOUND,
-            format!("node {addr} not found"),
-        ));
-    };
-
-    if existing.provider.to_ascii_lowercase().starts_with("free-")
-        || existing.provider.eq_ignore_ascii_case("free")
-    {
-        return Err(error_response(
-            StatusCode::CONFLICT,
-            format!(
-                "node {addr} is managed by FreePool and will be re-added on the next merge; \
-                 use PATCH /api/v1/nodes/{addr}/weight with weight=0 instead"
-            ),
-        ));
-    }
-
-    let removed = state
-        .nodes
-        .remove(&addr, |a| state.router.remove_node(a).is_some())
-        .await
-        .map_err(|e| match e {
-            RegistryError::NotFound(_) => error_response(
-                StatusCode::CONFLICT,
-                format!(
-                    "node {addr} is not operator-managed (e.g. injected via TEST_POOL_NODES); \
-                     it is not persisted and will disappear on restart"
-                ),
-            ),
-            other => registry_error_response(other),
-        })?;
+    let commands = super::node_commands::NodeCommands::new(&state);
+    let removed = commands.remove(&addr).await?;
 
     log::info!(
         "[Admin] node removed: {} provider={} (persisted)",
@@ -247,42 +207,10 @@ pub(super) async fn patch_node_weight_handler(
     // 步骤 52：权重范围收口到 0..=100（0=摘除），并把**托管节点**的新权重
     // 同步落盘——否则“调 0 摘除一个坏节点”会在重启后满血复活。自动调权
     // （`set_paid_weight_boost`）是运行时策略，刻意不落盘。
-    if payload.weight > MAX_WEIGHT {
-        return Err(error_response(
-            StatusCode::BAD_REQUEST,
-            format!("weight must be 0..={MAX_WEIGHT}"),
-        ));
-    }
-    let target = match state.router.get_node_by_addr(&addr) {
-        Some(n) => n,
-        None => {
-            return Err(error_response(
-                StatusCode::NOT_FOUND,
-                format!("node {addr} not found"),
-            ))
-        }
-    };
-    state
-        .nodes
-        .set_group_weight(
-            &target.provider,
-            &target.country,
-            payload.weight,
-            |p, c, w| {
-                state.router.adjust_vendor_weight(p, c, w);
-                Ok(())
-            },
-        )
-        .await
-        .map_err(registry_error_response)?;
-    // 返回调权后的该节点视图（权重已生效）。
-    match state.router.get_node_by_addr(&addr) {
-        Some(n) => Ok(Json(node_view(&n))),
-        None => Err(error_response(
-            StatusCode::NOT_FOUND,
-            format!("node {addr} not found"),
-        )),
-    }
+    let view = super::node_commands::NodeCommands::new(&state)
+        .set_group_weight(&addr, payload.weight)
+        .await?;
+    Ok(Json(view))
 }
 
 /// POST `/api/v1/nodes/{addr}/quarantine` —— 隔离指定节点（域级熔断，TTL 秒后自动恢复）。
