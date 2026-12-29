@@ -3,6 +3,7 @@
 use super::{supervise_until, STREAM_KEY};
 use crate::{
     circuit_breaker::{PassiveCircuitBreaker, DELTA_CHANNEL},
+    health::RuntimeHealthState,
     telemetry::{TelemetryEvent, TelemetryWorker},
 };
 use crate::{metrics::MetricsRegistry, router::RouterEngine};
@@ -18,6 +19,7 @@ pub(in crate::app) struct TelemetryInput {
     pub(in crate::app) receiver: mpsc::Receiver<TelemetryEvent>,
     pub(in crate::app) dropped: Arc<AtomicU64>,
     pub(in crate::app) shards: usize,
+    pub(in crate::app) health: Arc<RuntimeHealthState>,
 }
 
 pub(in crate::app) fn start_redis(
@@ -39,32 +41,26 @@ pub(in crate::app) fn start_redis(
             metrics.clone(),
             telemetry.shards,
         );
-        // OPT-R6 V1：telemetry 此前是裸 spawn。**有意不复用 `supervise_until`**：
-        // `TelemetryWorker` 持有 `mpsc::Receiver`，它既非 `Clone` 又**一次性**——
-        // 崩溃后流已被消费/关闭，重建 worker 拿不到第二个 Receiver，重启无语义。
-        // 若强行套用 `supervise_until` 只会得到一个「记一次重启计数后反复
-        // 拿不到数据」的空转循环，反而更坏。
-        //
-        // 因此本处采用**有尽监督**：崩溃/退出时记一次
-        // `supervisor_restarts_total{worker="telemetry"}`（可观测、不静默），
-        // 然后就此停止，不假装能自愈。遥测丢弃另有
-        // `telemetry_dropped_total`/`telemetry_channel_dropped_total` 常驻计数，
-        // 数据丢失本身始终可观测。
-        //
-        // `run(self)` 返回 `()`（内部死循环），因此「正常退出」等价于「异常退出」；
-        // 真正的崩溃由 JoinHandle 捕获。
+        // Telemetry owns a one-shot receiver; a stopped worker cannot be rebuilt safely.
+        // Reflect that terminal state in readiness so the data plane is not reported ready.
+        let tele_health = telemetry.health.clone();
         let tele_metrics = metrics.clone();
+        telemetry.health.set_telemetry_worker_ready(true);
         let tele_handle = tokio::spawn(tele_worker.run());
         tokio::spawn(async move {
-            match tele_handle.await {
-                Ok(()) => log::error!(
-                    "[Telemetry] worker exited unexpectedly, not restarting (one-shot receiver)"
-                ),
-                Err(e) => log::error!(
-                    "[Telemetry] worker panicked ({e:?}), not restarting (one-shot receiver)"
-                ),
-            }
+            let reason = match tele_handle.await {
+                Ok(()) => {
+                    log::error!("[Telemetry] worker exited unexpectedly; readiness disabled");
+                    "exited"
+                }
+                Err(error) => {
+                    log::error!("[Telemetry] worker panicked ({error:?}); readiness disabled");
+                    "panicked"
+                }
+            };
+            tele_health.set_telemetry_worker_ready(false);
             tele_metrics.note_supervisor_restart("telemetry");
+            log::error!("[Telemetry] worker terminal state={reason}");
         });
 
         // Passive circuit breaker consumer (R2-8: supervisor 包重启计数 + backoff)。

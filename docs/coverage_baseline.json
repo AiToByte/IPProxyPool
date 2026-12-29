@@ -7,35 +7,35 @@
   "_platform": "x86_64-pc-windows-msvc",
   "_toolchain": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "_totals": {
-    "lines": 78.9751,
-    "regions": 78.9516,
-    "functions": 81.7437
+    "lines": 79.0348,
+    "regions": 78.9747,
+    "functions": 81.7654
   },
   "_counts": {
     "lines": {
-      "count": 16685,
-      "covered": 13177
+      "count": 16742,
+      "covered": 13232
     },
     "regions": {
-      "count": 25104,
-      "covered": 19820
+      "count": 25184,
+      "covered": 19889
     },
     "functions": {
-      "count": 1709,
-      "covered": 1397
+      "count": 1722,
+      "covered": 1408
     }
   },
-  "_files_count": 69,
+  "_files_count": 80,
   "files": {
     "admin/dto.rs": {
-      "lines": 82.05128205128204,
-      "regions": 82.5,
+      "lines": 86.11111111111111,
+      "regions": 76.92307692307693,
       "functions": 75.0
     },
     "admin/handlers_node.rs": {
-      "lines": 82.22222222222221,
-      "regions": 87.57062146892656,
-      "functions": 86.95652173913044
+      "lines": 84.16666666666667,
+      "regions": 88.09523809523807,
+      "functions": 84.21052631578947
     },
     "admin/handlers_ops.rs": {
       "lines": 31.11111111111111,
@@ -57,10 +57,15 @@
       "regions": 96.875,
       "functions": 100.0
     },
+    "admin/node_commands.rs": {
+      "lines": 89.53488372093024,
+      "regions": 91.30434782608695,
+      "functions": 86.66666666666667
+    },
     "analytics.rs": {
-      "lines": 58.26330532212886,
-      "regions": 59.09090909090909,
-      "functions": 50.0
+      "lines": 58.26771653543307,
+      "regions": 58.62708719851577,
+      "functions": 51.06382978723404
     },
     "app/bootstrap.rs": {
       "lines": 0.0,
@@ -138,9 +143,19 @@
       "functions": 93.02325581395348
     },
     "ch_sink.rs": {
-      "lines": 36.28048780487805,
-      "regions": 38.03803803803804,
-      "functions": 40.909090909090914
+      "lines": 38.054968287526435,
+      "regions": 39.863013698630134,
+      "functions": 38.70967741935484
+    },
+    "ch_sink/classify.rs": {
+      "lines": 100.0,
+      "regions": 98.4375,
+      "functions": 100.0
+    },
+    "ch_sink/worker.rs": {
+      "lines": 15.54054054054054,
+      "regions": 12.682926829268292,
+      "functions": 12.5
     },
     "circuit_breaker.rs": {
       "lines": 55.528255528255535,
@@ -148,9 +163,19 @@
       "functions": 70.58823529411765
     },
     "connect.rs": {
-      "lines": 95.93392630241424,
-      "regions": 95.6629491945477,
-      "functions": 96.10389610389612
+      "lines": 96.75486769845232,
+      "regions": 97.14179658500372,
+      "functions": 95.9349593495935
+    },
+    "connect/protocol.rs": {
+      "lines": 87.96680497925313,
+      "regions": 85.785536159601,
+      "functions": 94.44444444444444
+    },
+    "connect/relay.rs": {
+      "lines": 98.29059829059828,
+      "regions": 95.48872180451126,
+      "functions": 100.0
     },
     "fingerprint.rs": {
       "lines": 100.0,
@@ -273,8 +298,8 @@
       "functions": 97.22222222222221
     },
     "model.rs": {
-      "lines": 95.1219512195122,
-      "regions": 94.73684210526316,
+      "lines": 96.34146341463415,
+      "regions": 96.84210526315788,
       "functions": 90.0
     },
     "net_connector.rs": {
@@ -283,9 +308,14 @@
       "functions": 100.0
     },
     "node_registry.rs": {
-      "lines": 87.92341678939617,
-      "regions": 90.09393680614859,
-      "functions": 86.58536585365853
+      "lines": 91.50326797385621,
+      "regions": 92.48291571753985,
+      "functions": 93.54838709677419
+    },
+    "node_registry/storage.rs": {
+      "lines": 80.99547511312218,
+      "regions": 85.18518518518519,
+      "functions": 65.0
     },
     "pool.rs": {
       "lines": 94.27609427609428,
@@ -303,8 +333,8 @@
       "functions": 100.0
     },
     "router.rs": {
-      "lines": 96.29629629629629,
-      "regions": 91.66666666666666,
+      "lines": 96.42857142857143,
+      "regions": 91.8918918918919,
       "functions": 100.0
     },
     "router/buckets.rs": {
@@ -353,14 +383,39 @@
       "functions": 82.6086956521739
     },
     "telemetry.rs": {
-      "lines": 53.70370370370371,
-      "regions": 51.369863013698634,
-      "functions": 59.09090909090909
+      "lines": 67.71653543307087,
+      "regions": 70.16129032258065,
+      "functions": 72.72727272727273
+    },
+    "telemetry/event.rs": {
+      "lines": 100.0,
+      "regions": 100.0,
+      "functions": 100.0
+    },
+    "telemetry/publisher.rs": {
+      "lines": 100.0,
+      "regions": 100.0,
+      "functions": 100.0
+    },
+    "telemetry/redis_worker.rs": {
+      "lines": 26.956521739130434,
+      "regions": 12.57861635220126,
+      "functions": 14.285714285714285
     },
     "tenant.rs": {
-      "lines": 83.9322033898305,
-      "regions": 85.42159180457053,
-      "functions": 89.88095238095238
+      "lines": 87.85648574057038,
+      "regions": 90.67164179104478,
+      "functions": 94.23076923076923
+    },
+    "tenant/settlement.rs": {
+      "lines": 92.68292682926831,
+      "regions": 93.75,
+      "functions": 88.88888888888889
+    },
+    "tenant/storage.rs": {
+      "lines": 70.85714285714285,
+      "regions": 68.72964169381108,
+      "functions": 81.81818181818183
     },
     "test_allocs.rs": {
       "lines": 45.45454545454545,

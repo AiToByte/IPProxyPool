@@ -21,6 +21,8 @@ pub(crate) struct RuntimeHealthState {
     required_dependency_ready: AtomicBool,
     tenant_store_requires_redis: AtomicBool,
     optional_dependencies_ready: AtomicBool,
+    redis_monitor_ready: AtomicBool,
+    telemetry_worker_ready: AtomicBool,
     drain_requested: AtomicBool,
     stopped: AtomicBool,
     admission: Mutex<AdmissionState>,
@@ -59,6 +61,8 @@ impl RuntimeHealthState {
             required_dependency_ready: AtomicBool::new(false),
             tenant_store_requires_redis: AtomicBool::new(false),
             optional_dependencies_ready: AtomicBool::new(true),
+            redis_monitor_ready: AtomicBool::new(true),
+            telemetry_worker_ready: AtomicBool::new(true),
             drain_requested: AtomicBool::new(false),
             stopped: AtomicBool::new(false),
             admission: Mutex::new(AdmissionState {
@@ -94,6 +98,24 @@ impl RuntimeHealthState {
     pub(crate) fn set_optional_dependencies_ready(&self, ready: bool) {
         self.optional_dependencies_ready
             .store(ready, Ordering::Release);
+    }
+
+    pub(crate) fn set_redis_monitor_ready(&self, ready: bool) {
+        self.redis_monitor_ready.store(ready, Ordering::Release);
+        self.refresh_optional_dependencies_ready();
+    }
+
+    fn refresh_optional_dependencies_ready(&self) {
+        let ready = self.redis_monitor_ready.load(Ordering::Acquire)
+            && self.telemetry_worker_ready.load(Ordering::Acquire);
+        self.optional_dependencies_ready
+            .store(ready, Ordering::Release);
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn set_telemetry_worker_ready(&self, ready: bool) {
+        self.telemetry_worker_ready.store(ready, Ordering::Release);
+        self.refresh_optional_dependencies_ready();
     }
 
     #[allow(dead_code)]
@@ -473,7 +495,7 @@ mod tests {
         state.set_config_valid(true);
         state.set_required_listener_ready(true);
         state.set_required_dependency_ready(true);
-        state.set_optional_dependencies_ready(false);
+        state.set_redis_monitor_ready(false);
 
         assert!(state.accepts_new_requests());
         assert_eq!(state.evaluate().phase, RuntimePhase::Degraded);
@@ -526,8 +548,57 @@ mod tests {
         assert!(state.try_admit().is_none());
 
         state.set_tenant_store_requires_redis(false);
-        state.set_optional_dependencies_ready(false);
+        state.set_redis_monitor_ready(false);
         assert!(state.try_admit().is_some());
+    }
+
+    #[tokio::test]
+    async fn telemetry_worker_exit_marks_optional_dependency_degraded() {
+        let state = RuntimeHealthState::new();
+        state.set_config_valid(true);
+        state.set_required_listener_ready(true);
+        state.set_required_dependency_ready(true);
+        state.set_redis_monitor_ready(true);
+        state.set_telemetry_worker_ready(false);
+
+        let decision = state.evaluate();
+        assert!(decision.ready);
+        assert_eq!(decision.phase, RuntimePhase::Degraded);
+        assert_eq!(decision.reason, ReadinessReason::OptionalDependencyDegraded);
+    }
+
+    #[test]
+    fn redis_recovery_does_not_mask_terminal_telemetry_failure() {
+        let state = RuntimeHealthState::new();
+        state.set_config_valid(true);
+        state.set_required_listener_ready(true);
+        state.set_required_dependency_ready(true);
+        state.set_redis_monitor_ready(true);
+        state.set_telemetry_worker_ready(false);
+        state.set_redis_monitor_ready(true);
+
+        assert_eq!(state.evaluate().phase, RuntimePhase::Degraded);
+        assert_eq!(
+            state.evaluate().reason,
+            ReadinessReason::OptionalDependencyDegraded
+        );
+    }
+
+    #[test]
+    fn telemetry_recovery_does_not_mask_redis_degradation() {
+        let state = RuntimeHealthState::new();
+        state.set_config_valid(true);
+        state.set_required_listener_ready(true);
+        state.set_required_dependency_ready(true);
+        state.set_redis_monitor_ready(false);
+        state.set_telemetry_worker_ready(false);
+        state.set_telemetry_worker_ready(true);
+
+        assert_eq!(state.evaluate().phase, RuntimePhase::Degraded);
+        assert_eq!(
+            state.evaluate().reason,
+            ReadinessReason::OptionalDependencyDegraded
+        );
     }
 
     #[tokio::test]

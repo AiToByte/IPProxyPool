@@ -6,6 +6,54 @@ const ADMIN_ADDR_ERROR: &str = "ADMIN_ADDR must be a valid host:port listener ad
 const CONNECT_ADDR_ERROR: &str = "CONNECT_ADDR must be a loopback IP:port socket address";
 const REDIS_URL_ERROR: &str = "REDIS_URL must be a valid Redis URL";
 const TENANT_STORE_ERROR: &str = "TENANT_STORE must be memory or redis";
+const PRODUCTION_SECRET_ERROR: &str =
+    "production mode requires strong API_KEY, ADMIN_API_KEY, REDIS_PASSWORD and CLICKHOUSE_PASSWORD";
+const PRODUCTION_REDIS_PASSWORD_ERROR: &str =
+    "production REDIS_URL password must match REDIS_PASSWORD";
+const PRODUCTION_API_GATE_ERROR: &str =
+    "REQUIRE_API_KEY cannot disable authentication in production";
+const WEAK_SECRETS: &[&str] = &[
+    "default_key",
+    "change-me-admin-key",
+    "change-me-in-prod",
+    "123456",
+    "password",
+];
+
+fn is_production(app_env: Option<&str>) -> bool {
+    app_env.is_some_and(|value| {
+        matches!(
+            value.trim().to_ascii_lowercase().as_str(),
+            "production" | "prod" | "staging"
+        )
+    })
+}
+
+fn is_valid_app_env(app_env: Option<&str>) -> bool {
+    app_env.is_none_or(|value| {
+        matches!(
+            value.trim().to_ascii_lowercase().as_str(),
+            "" | "development" | "dev" | "test" | "testing" | "production" | "prod" | "staging"
+        )
+    })
+}
+
+fn is_strong_secret(secret: Option<&str>) -> bool {
+    let value = secret.map(str::trim).filter(|value| !value.is_empty());
+    value.is_some_and(|value| {
+        value.len() >= 32
+            && !WEAK_SECRETS
+                .iter()
+                .any(|weak| value.eq_ignore_ascii_case(weak))
+    })
+}
+
+fn redis_url_password_matches(redis_url: &str, expected_password: &str) -> bool {
+    let Ok(client) = redis::Client::open(redis_url) else {
+        return false;
+    };
+    client.get_connection_info().redis.password.as_deref() == Some(expected_password)
+}
 
 fn is_valid_socket_listener(raw: &str) -> bool {
     raw.parse::<SocketAddr>().is_ok() || {
@@ -59,6 +107,10 @@ pub(crate) enum StartupConfigEnvVar {
     TenantStore,
     APIKey,
     AdminAPIKey,
+    RedisPassword,
+    ClickHousePassword,
+    RequireApiKey,
+    ProductionMode,
 }
 
 impl StartupConfigEnvVar {
@@ -73,6 +125,10 @@ impl StartupConfigEnvVar {
             Self::TenantStore => "TENANT_STORE must be valid Unicode",
             Self::APIKey => "API_KEY must be valid Unicode",
             Self::AdminAPIKey => "ADMIN_API_KEY must be valid Unicode",
+            Self::RedisPassword => "REDIS_PASSWORD must be valid Unicode",
+            Self::ClickHousePassword => "CLICKHOUSE_PASSWORD must be valid Unicode",
+            Self::RequireApiKey => "REQUIRE_API_KEY must be valid Unicode",
+            Self::ProductionMode => "APP_ENV must be valid Unicode",
         }
     }
 }
@@ -88,6 +144,10 @@ pub(crate) struct StartupConfigInput {
     pub(crate) tenant_store: Option<String>,
     pub(crate) api_key: Option<String>,
     pub(crate) admin_api_key: Option<String>,
+    pub(crate) app_env: Option<String>,
+    pub(crate) redis_password: Option<String>,
+    pub(crate) clickhouse_password: Option<String>,
+    pub(crate) require_api_key: Option<String>,
     pub(crate) invalid_environment: Option<StartupConfigEnvVar>,
 }
 
@@ -139,6 +199,26 @@ impl StartupConfigInput {
             StartupConfigEnvVar::AdminAPIKey,
             &mut invalid_environment,
         );
+        let app_env = read_env(
+            "APP_ENV",
+            StartupConfigEnvVar::ProductionMode,
+            &mut invalid_environment,
+        );
+        let redis_password = read_env(
+            "REDIS_PASSWORD",
+            StartupConfigEnvVar::RedisPassword,
+            &mut invalid_environment,
+        );
+        let clickhouse_password = read_env(
+            "CLICKHOUSE_PASSWORD",
+            StartupConfigEnvVar::ClickHousePassword,
+            &mut invalid_environment,
+        );
+        let require_api_key = read_env(
+            "REQUIRE_API_KEY",
+            StartupConfigEnvVar::RequireApiKey,
+            &mut invalid_environment,
+        );
         Self {
             admin_addr,
             gateway_addr,
@@ -149,6 +229,10 @@ impl StartupConfigInput {
             tenant_store,
             api_key,
             admin_api_key,
+            app_env,
+            redis_password,
+            clickhouse_password,
+            require_api_key,
             invalid_environment,
         }
     }
@@ -180,6 +264,10 @@ pub(crate) struct StartupConfig {
     pub(crate) tenant_store: TenantStoreMode,
     pub(crate) api_key: Option<String>,
     pub(crate) admin_api_key: Option<String>,
+    pub(crate) app_env: Option<String>,
+    pub(crate) redis_password: Option<String>,
+    pub(crate) clickhouse_password: Option<String>,
+    pub(crate) require_api_key: bool,
 }
 
 /// Parse the optional admin bind string without echoing the configured value.
@@ -255,6 +343,39 @@ pub(crate) fn parse_startup_config(
     if let Some(name) = input.invalid_environment {
         return Err(name.encoding_error());
     }
+    if !is_valid_app_env(input.app_env.as_deref()) {
+        return Err("APP_ENV must be development, test, staging or production");
+    }
+    if is_production(input.app_env.as_deref())
+        && input
+            .require_api_key
+            .as_deref()
+            .is_some_and(|value| value.trim() == "0")
+    {
+        return Err(PRODUCTION_API_GATE_ERROR);
+    }
+    if is_production(input.app_env.as_deref())
+        && (!is_strong_secret(input.api_key.as_deref())
+            || !is_strong_secret(input.admin_api_key.as_deref())
+            || !is_strong_secret(input.redis_password.as_deref())
+            || !is_strong_secret(input.clickhouse_password.as_deref()))
+    {
+        return Err(PRODUCTION_SECRET_ERROR);
+    }
+    let redis_stream_shards = crate::redis_shard::parse_redis_stream_shards(
+        input
+            .redis_stream_shards
+            .ok_or(std::env::VarError::NotPresent),
+    )?;
+    let redis_url = parse_redis_url(input.redis_url.as_deref(), redis_default)?;
+    if is_production(input.app_env.as_deref())
+        && !redis_url_password_matches(
+            &redis_url,
+            input.redis_password.as_deref().unwrap_or_default(),
+        )
+    {
+        return Err(PRODUCTION_REDIS_PASSWORD_ERROR);
+    }
     Ok(StartupConfig {
         admin_addr: parse_admin_addr(input.admin_addr.as_deref())?,
         gateway_addr: parse_required_listener(
@@ -268,18 +389,21 @@ pub(crate) fn parse_startup_config(
             crate::metrics::METRICS_ADDR,
         )?,
         connect_addr: parse_connect_addr(input.connect_addr.as_deref())?,
-        redis_stream_shards: crate::redis_shard::parse_redis_stream_shards(
-            input
-                .redis_stream_shards
-                .ok_or(std::env::VarError::NotPresent),
-        )?,
-        redis_url: parse_redis_url(input.redis_url.as_deref(), redis_default)?,
+        redis_stream_shards,
+        redis_url,
         tenant_store: parse_tenant_store(input.tenant_store.as_deref())?,
         api_key: input.api_key,
         admin_api_key: input.admin_api_key,
+        app_env: input.app_env,
+        redis_password: input.redis_password,
+        clickhouse_password: input.clickhouse_password,
+        require_api_key: input
+            .require_api_key
+            .as_deref()
+            .map(str::trim)
+            .is_none_or(|value| value != "0"),
     })
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -309,18 +433,153 @@ mod tests {
     }
 
     #[test]
-    fn startup_config_rejects_invalid_values_without_external_side_effects() {
-        assert!(parse_startup_config(
-            StartupConfigInput {
-                admin_addr: Some("bad-address".into()),
-                redis_stream_shards: Some("1".into()),
-                redis_url: Some("redis://127.0.0.1:6379/".into()),
-                tenant_store: Some("memory".into()),
+    fn production_mode_rejects_disabled_api_key_gate() {
+        let input = StartupConfigInput {
+            app_env: Some("production".into()),
+            require_api_key: Some("0".into()),
+            api_key: Some("a".repeat(40)),
+            admin_api_key: Some("b".repeat(40)),
+            redis_password: Some("c".repeat(40)),
+            clickhouse_password: Some("d".repeat(40)),
+            redis_url: Some(format!("redis://:{}@127.0.0.1:6379/", "c".repeat(40))),
+            ..Default::default()
+        };
+        assert_eq!(
+            parse_startup_config(input, "redis://127.0.0.1:6379/").unwrap_err(),
+            PRODUCTION_API_GATE_ERROR
+        );
+    }
+
+    #[test]
+    fn staging_requires_production_strength_credentials() {
+        let input = StartupConfigInput {
+            app_env: Some("staging".into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            parse_startup_config(input, "redis://127.0.0.1:6379/").unwrap_err(),
+            PRODUCTION_SECRET_ERROR
+        );
+    }
+
+    #[test]
+    fn production_mode_rejects_unknown_environment_names() {
+        let input = StartupConfigInput {
+            app_env: Some("prodution".into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            parse_startup_config(input, "redis://127.0.0.1:6379/").unwrap_err(),
+            "APP_ENV must be development, test, staging or production"
+        );
+    }
+
+    #[test]
+    fn production_mode_rejects_missing_or_known_weak_secrets() {
+        let base = StartupConfigInput {
+            app_env: Some("production".into()),
+            api_key: Some("a".repeat(40)),
+            admin_api_key: Some("b".repeat(40)),
+            redis_password: Some("c".repeat(40)),
+            clickhouse_password: Some("d".repeat(40)),
+            redis_url: Some(format!("redis://:{}@127.0.0.1:6379/", "c".repeat(40))),
+            ..Default::default()
+        };
+        assert!(parse_startup_config(base, "redis://127.0.0.1:6379/").is_ok());
+
+        for (api_key, admin_api_key, redis_password, clickhouse_password) in [
+            (
+                None,
+                Some("b".repeat(40)),
+                Some("c".repeat(40)),
+                Some("d".repeat(40)),
+            ),
+            (
+                Some("default_key".to_string()),
+                Some("b".repeat(40)),
+                Some("c".repeat(40)),
+                Some("d".repeat(40)),
+            ),
+            (
+                Some("a".repeat(40)),
+                Some("change-me-admin-key".to_string()),
+                Some("c".repeat(40)),
+                Some("d".repeat(40)),
+            ),
+            (
+                Some("a".repeat(40)),
+                Some("b".repeat(40)),
+                Some("123456".to_string()),
+                Some("d".repeat(40)),
+            ),
+            (
+                Some("a".repeat(40)),
+                Some("b".repeat(40)),
+                Some("c".repeat(40)),
+                Some("123456".to_string()),
+            ),
+        ] {
+            let input = StartupConfigInput {
+                app_env: Some("prod".into()),
+                api_key,
+                admin_api_key,
+                redis_password,
+                clickhouse_password,
                 ..Default::default()
-            },
-            "redis://127.0.0.1:6379/",
-        )
-        .is_err());
+            };
+            assert_eq!(
+                parse_startup_config(input, "redis://127.0.0.1:6379/").unwrap_err(),
+                PRODUCTION_SECRET_ERROR
+            );
+        }
+    }
+
+    #[test]
+    fn production_requires_redis_url_password_to_match_password_env() {
+        let strong = |value: char| value.to_string().repeat(40);
+        let base = StartupConfigInput {
+            app_env: Some("production".into()),
+            api_key: Some(strong('a')),
+            admin_api_key: Some(strong('b')),
+            redis_password: Some(strong('c')),
+            clickhouse_password: Some(strong('d')),
+            redis_url: Some(format!("redis://:{}@127.0.0.1:6379/", strong('c'))),
+            ..Default::default()
+        };
+        assert!(parse_startup_config(base, "redis://127.0.0.1:6379/").is_ok());
+
+        for redis_url in [
+            "redis://127.0.0.1:6379/".to_owned(),
+            format!("redis://:{}@127.0.0.1:6379/", strong('x')),
+        ] {
+            let input = StartupConfigInput {
+                app_env: Some("production".into()),
+                api_key: Some(strong('a')),
+                admin_api_key: Some(strong('b')),
+                redis_password: Some(strong('c')),
+                clickhouse_password: Some(strong('d')),
+                redis_url: Some(redis_url),
+                ..Default::default()
+            };
+            assert_eq!(
+                parse_startup_config(input, "redis://127.0.0.1:6379/").unwrap_err(),
+                PRODUCTION_REDIS_PASSWORD_ERROR
+            );
+        }
+    }
+
+    #[test]
+    fn non_production_mode_preserves_development_secret_defaults() {
+        let input = StartupConfigInput {
+            api_key: None,
+            admin_api_key: None,
+            ..Default::default()
+        };
+        assert!(parse_startup_config(input, "redis://127.0.0.1:6379/").is_ok());
+    }
+
+    #[test]
+    fn startup_config_rejects_invalid_values_without_external_side_effects() {
         assert!(parse_startup_config(
             StartupConfigInput {
                 connect_addr: Some("0.0.0.0:8917".into()),

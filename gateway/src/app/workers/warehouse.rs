@@ -7,7 +7,7 @@ use crate::{
     ch_sink::ChSinkWorker,
     vendor_arbitrage::VendorArbitrageWorker,
 };
-use crate::{metrics::MetricsRegistry, router::RouterEngine};
+use crate::{metrics::MetricsRegistry, router::RouterEngine, startup_config::StartupConfig};
 use redis::aio::ConnectionManager;
 use std::sync::Arc;
 use tokio::sync::watch;
@@ -21,6 +21,7 @@ pub(in crate::app) async fn start_warehouse(
     router: &Arc<RouterEngine>,
     metrics: &Arc<MetricsRegistry>,
     redis_conn: Option<&ConnectionManager>,
+    startup: &StartupConfig,
     shutdown_tx: &watch::Sender<bool>,
 ) {
     // 4b. GW-4 vendor SLA arbitrage (lazy CH: query errors hold weights).
@@ -34,7 +35,10 @@ pub(in crate::app) async fn start_warehouse(
     let analytics = Arc::new(AnalyticsEngine::new_with_batch(
         &env_str("CLICKHOUSE_URL", CLICKHOUSE_URL),
         &env_str("CLICKHOUSE_USER", CLICKHOUSE_USER),
-        &env_str("CLICKHOUSE_PASSWORD", CLICKHOUSE_PASSWORD),
+        startup
+            .clickhouse_password
+            .as_deref()
+            .unwrap_or(CLICKHOUSE_PASSWORD),
         &env_str("CLICKHOUSE_DB", CLICKHOUSE_DB),
         ch_batch_size,
     ));

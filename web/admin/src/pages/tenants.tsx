@@ -23,18 +23,18 @@ export function Tenants({ client }: { client: AdminApiClient }) {
 
   useEffect(() => { load(); }, [load]);
 
-  const handleBalanceChange = async (apiKey: string, balance: number) => {
+  const handleBalanceChange = async (tenantId: string, balance: number) => {
     try {
-      await client.patchTenantBalance(apiKey, balance);
+      await client.patchTenantBalance(tenantId, balance);
       load();
     } catch (e: any) {
       alert("修改余额失败：" + e.message);
     }
   };
 
-  const handleActiveChange = async (apiKey: string, active: boolean) => {
+  const handleActiveChange = async (tenantId: string, active: boolean) => {
     try {
-      await client.patchTenantActive(apiKey, active);
+      await client.patchTenantActive(tenantId, active);
       load();
     } catch (e: any) {
       alert("修改状态失败：" + e.message);
@@ -89,9 +89,9 @@ export function Tenants({ client }: { client: AdminApiClient }) {
           </thead>
           <tbody className="divide-y divide-border">
             {tenants.map((t) => (
-              <tr key={t.api_key} className="hover:bg-muted/50">
+              <tr key={t.tenant_id} className="hover:bg-muted/50">
                 <td className="p-3 font-mono text-xs">{t.tenant_id}</td>
-                <td className="p-3 font-mono text-xs truncate max-w-[200px]">{t.api_key}</td>
+                <td className="p-3 font-mono text-xs text-muted-foreground">{t.key_id}</td>
                 <td className="p-3 text-sm">{t.qps}</td>
                 <td className="p-3 text-sm">{t.max_concurrency}</td>
                 <td className="p-3 font-mono text-sm">{t.total_bytes.toLocaleString()} B</td>
@@ -101,7 +101,7 @@ export function Tenants({ client }: { client: AdminApiClient }) {
                     step="0.01"
                     value={t.balance_usd}
                     onChange={(e) =>
-                      handleBalanceChange(t.api_key, parseFloat(e.target.value) || 0)
+                      handleBalanceChange(t.tenant_id, parseFloat(e.target.value) || 0)
                     }
                     className="w-24 px-2 py-1 bg-input border border-input rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                   />
@@ -117,13 +117,13 @@ export function Tenants({ client }: { client: AdminApiClient }) {
                 </td>
                 <td className="p-3 text-sm">
                   <button
-                    onClick={() => handleActiveChange(t.api_key, !t.is_active)}
+                    onClick={() => handleActiveChange(t.tenant_id, !t.is_active)}
                     className="px-3 py-1 text-xs text-primary border border-primary/50 rounded hover:bg-primary/10 flex items-center gap-1"
                   >
                     <Power className="w-3 h-3" /> {t.is_active ? "禁用" : "启用"}
                   </button>
                   <button
-                    onClick={() => handleBalanceChange(t.api_key, t.balance_usd)}
+                    onClick={() => handleBalanceChange(t.tenant_id, t.balance_usd)}
                     className="ml-2 px-3 py-1 text-xs text-muted-foreground border border-input rounded hover:bg-muted flex items-center gap-1"
                   >
                     <CreditCard className="w-3 h-3" /> 保存

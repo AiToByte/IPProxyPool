@@ -273,6 +273,11 @@ jobs:
       # 变异自测：漏登记模块 / 篡改单测数 / 编造 API 三处注入必须全部判红。
       - name: Components doc matches source modules (bidirectional)
         run: python3 tools/check_components_docs.py --self-test
+      # D6：Admin UI 调用与 utoipa OpenAPI 路径契约保持一致。
+      - name: Admin UI/OpenAPI contract
+        run: python3 ../tools/check_admin_openapi_contract.py
+      - name: Admin UI/OpenAPI contract self-test
+        run: python3 ../tools/check_admin_openapi_contract.py --self-test
       # OPT-R14 A2：free 池**契约**门（确定性，不依赖公网）。
       #
       # 刻意**不做**"healthy 节点数 ≥ N"的数量门：公网免费代理存活率天然 churn

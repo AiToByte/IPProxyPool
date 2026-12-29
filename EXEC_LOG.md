@@ -1692,3 +1692,18 @@ ode.addr.clone()）需改臂表键生命周期，留待独立立项。
 - **验证**：拆分后全量 Rust 串行测试 526 passed / 11 ignored / 0 failed；Redis 启动集成 11/11；严格 Clippy、fmt、Admin build、组件文档 self-test（31 modules/537 tests）通过。
 - **审查**：独立 Rust review 未发现行为回归；修复并保留原 `crate::node_registry` 三个公开常量的 facade re-export。
 - **边界**：仅 Windows 本地结构/行为验证；T1 生产可信化、Linux 容量/长稳/SLO/回滚演练和 R2 degraded CONNECT 性能证据仍独立未闭环。未提交或推送。
+
+## 2026-12-27 — D5 telemetry 与 ClickHouse sink 职责拆分
+
+- **范围**：`telemetry.rs` 保留 facade；事件 schema、publisher 与 Redis batch worker 分别迁至 `telemetry/event.rs`、`telemetry/publisher.rs`、`telemetry/redis_worker.rs`。`ch_sink.rs` 保留 facade；解析/去重/游标 helper 迁至 `ch_sink/classify.rs`，Redis reclaim/read、ClickHouse pump、ack/hold 与 health feedback 迁至 `ch_sink/worker.rs`。原 `crate::telemetry::*` / `crate::ch_sink::*` 路径保留。
+- **契约**：未改变事件 JSON/serde defaults、MPSC 容量、batch/flush/retry、XADD `*`/MAXLEN、channel/flush drop 口径、sink health 标签、receiver 单次移交和 worker supervision；未改变 ClickHouse poison/duplicate/reclaimed hold 分类、rows cap、ack 时点、insert failure hold/backoff 或 stale consumer observation-only 行为。无性能语义变更。
+- **基线/回归**：拆分前 telemetry 6 passed / 1 ignored，ch_sink 9 passed / 2 ignored；拆分后两组定向测试相同。全量串行测试 526 passed / 11 ignored / 0 failed；Redis startup integration 11/11。ignored live Redis/ClickHouse 测试未运行。
+- **验证**：fmt、严格 Clippy、组件文档 self-test（31 个顶层模块、537 个测试属性，新增中英文 nested module 登记）、Admin build 均通过。覆盖率基线因新增 11 个嵌套源文件路径刷新；总行覆盖率 79.03%，覆盖率防回退检查通过（容差 1.0pp）。
+- **审查/边界**：独立 Rust review 与安全 review 均未发现具体问题。仅 Windows 本地结构和行为验证；压力/降级性能证据按范围决议另立，不构成 T1 或 R2 性能放行。未提交、未推送。
+
+## 2026-12-28 — D6 范围评审与 OpenAPI/UI 契约校验
+
+- **用户决策**：D6 只做 OpenAPI 契约校验与单个 UI 页面切片；选择现有 Admin Nodes 页面作为垂直切片；明确 D6 不代表 T1 生产可信化放行。
+- **现状核对**：后端 `utoipa` 以 `gateway/src/admin/handlers_*.rs` 和 DTO 生成 `/api/v1/openapi.json`；前端 `web/admin/src/hooks/useAdminApi.ts` 是 Nodes 页面及其他页面共享的唯一 API client。Nodes 页面已有列表、过滤、新增、调权、隔离、解隔离和删除调用，未改 API 语义。
+- **校验器**：新增 `tools/check_admin_openapi_contract.py`，对 17 个前端 AdminApiClient 方法调用与后端 `utoipa::path` method/path 做静态契约比对；同时确认每个 handler 已登记到 `AdminApiDoc.paths(...)`，路径参数归一化不压缩重复斜线；变异自测确保漏登记操作判红。CI 从 gateway 工作目录以 `../tools/...` 调用。输出：`[check-admin-openapi] OK: 17 UI operations match OpenAPI (17 registered operations)`，self-test 通过。
+- **边界**：本轮不引入 OpenAPI 代码生成、不改变 Nodes 页面、Admin API、认证、DTO 或后端行为；仅本地契约校验。D6 不替代 T1 的 Linux/live/容量/SLO/回滚证据，R2 degraded CONNECT 仍 inconclusive。D5 改动继续保留在工作区，未提交、未推送。

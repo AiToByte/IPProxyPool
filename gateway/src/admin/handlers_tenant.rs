@@ -22,13 +22,13 @@ pub(super) async fn list_tenants_handler(
     Json(state.tenant_mgr.list_tenants())
 }
 
-/// GET `/api/v1/tenants/{api_key}` —— 租户详情。
+/// GET `/api/v1/tenants/{tenant_id}` —— 租户详情（路径使用非敏感租户 ID）。
 #[utoipa::path(
     get,
-    path = "/api/v1/tenants/{api_key}",
+    path = "/api/v1/tenants/{tenant_id}",
     tag = "tenants",
     params(
-        ("api_key" = String, Path, description = "租户 API Key")
+        ("tenant_id" = String, Path, description = "非敏感租户 ID")
     ),
     responses(
         (status = 200, description = "租户详情", body = TenantDetail),
@@ -37,9 +37,9 @@ pub(super) async fn list_tenants_handler(
 )]
 pub(super) async fn get_tenant_handler(
     State(state): State<AdminState>,
-    Path(api_key): Path<String>,
+    Path(tenant_id): Path<String>,
 ) -> Result<Json<TenantDetail>, ApiError> {
-    match state.tenant_mgr.tenant_detail(&api_key) {
+    match state.tenant_mgr.tenant_detail_by_id(&tenant_id) {
         Some(detail) => Ok(Json(detail)),
         None => Err(error_response(
             StatusCode::NOT_FOUND,
@@ -48,17 +48,17 @@ pub(super) async fn get_tenant_handler(
     }
 }
 
-/// PATCH `/api/v1/tenants/{api_key}/balance` —— 修改租户余额（USD）。
+/// PATCH `/api/v1/tenants/{tenant_id}/balance` —— 修改租户余额（USD）。
 ///
 /// **实装语义**（Phase 1 遗留偏差已修）：写入 `TenantManager::set_balance`，
 /// 欠费门下一帧读取即见新值。有限负数允许（扣减/罚金）；`NaN/±Infinity` 一律
 /// 400（会绕过 `balance <= 0` 欠费门并永久污染账务）。
 #[utoipa::path(
     patch,
-    path = "/api/v1/tenants/{api_key}/balance",
+    path = "/api/v1/tenants/{tenant_id}/balance",
     tag = "tenants",
     params(
-        ("api_key" = String, Path, description = "租户 API Key")
+        ("tenant_id" = String, Path, description = "非敏感租户 ID")
     ),
     request_body = TenantBalanceRequest,
     responses(
@@ -70,7 +70,7 @@ pub(super) async fn get_tenant_handler(
 )]
 pub(super) async fn patch_tenant_balance_handler(
     State(state): State<AdminState>,
-    Path(api_key): Path<String>,
+    Path(tenant_id): Path<String>,
     body: Result<AxumJson<TenantBalanceRequest>, JsonRejection>,
 ) -> Result<Json<TenantDetail>, ApiError> {
     // Share the admission barrier with data-plane requests: a mutation accepted
@@ -99,13 +99,16 @@ pub(super) async fn patch_tenant_balance_handler(
     // 修改从未落库，下一次 GET 即回滚。本轮接入 `TenantManager::set_balance`
     //（`AtomicF64` 原子写入），账务门（authenticate_and_throttle 的欠费拦截）
     // 下一帧读取即见新值。
-    if !state.tenant_mgr.set_balance(&api_key, payload.balance_usd) {
+    if !state
+        .tenant_mgr
+        .set_balance_by_id(&tenant_id, payload.balance_usd)
+    {
         return Err(error_response(
             StatusCode::NOT_FOUND,
             "tenant not found".to_string(),
         ));
     }
-    match state.tenant_mgr.tenant_detail(&api_key) {
+    match state.tenant_mgr.tenant_detail_by_id(&tenant_id) {
         Some(detail) => Ok(Json(detail)),
         None => Err(error_response(
             StatusCode::NOT_FOUND,
@@ -114,13 +117,13 @@ pub(super) async fn patch_tenant_balance_handler(
     }
 }
 
-/// PATCH `/api/v1/tenants/{api_key}/active` —— 启用/禁用租户。
+/// PATCH `/api/v1/tenants/{tenant_id}/active` —— 启用/禁用租户。
 #[utoipa::path(
     patch,
-    path = "/api/v1/tenants/{api_key}/active",
+    path = "/api/v1/tenants/{tenant_id}/active",
     tag = "tenants",
     params(
-        ("api_key" = String, Path, description = "租户 API Key")
+        ("tenant_id" = String, Path, description = "非敏感租户 ID")
     ),
     request_body = TenantActiveRequest,
     responses(
@@ -131,7 +134,7 @@ pub(super) async fn patch_tenant_balance_handler(
 )]
 pub(super) async fn patch_tenant_active_handler(
     State(state): State<AdminState>,
-    Path(api_key): Path<String>,
+    Path(tenant_id): Path<String>,
     body: Result<AxumJson<TenantActiveRequest>, JsonRejection>,
 ) -> Result<Json<TenantDetail>, ApiError> {
     // Share the admission barrier with data-plane requests: a mutation accepted
@@ -148,14 +151,16 @@ pub(super) async fn patch_tenant_active_handler(
             format!("invalid request body: {rej}"),
         )
     })?;
-    let existed = state.tenant_mgr.set_active(&api_key, payload.active);
+    let existed = state
+        .tenant_mgr
+        .set_active_by_id(&tenant_id, payload.active);
     if !existed {
         return Err(error_response(
             StatusCode::NOT_FOUND,
             "tenant not found".to_string(),
         ));
     }
-    match state.tenant_mgr.tenant_detail(&api_key) {
+    match state.tenant_mgr.tenant_detail_by_id(&tenant_id) {
         Some(detail) => Ok(Json(detail)),
         None => Err(error_response(
             StatusCode::NOT_FOUND,

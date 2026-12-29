@@ -95,6 +95,8 @@ pub struct MetricsRegistry {
     /// OPT-R15：最近一次**成功**写入的 Unix 秒（`telemetry_sink_last_ok_unixtime_seconds{backend}`）。
     /// 0 = 存在但从未成功过；与 `telemetry_sink_up` 组合可区分「彻底不通」与「通但很久没写」。
     sink_last_ok: DashMap<String, AtomicU64>,
+    /// Redis Stream ACK failures after ClickHouse insert succeeded.
+    sink_ack_failures: AtomicU64,
     /// CONNECT listener 与隧道成功建立数；按上游协议标记。
     connect_tunnels_established: DashMap<String, AtomicU64>,
     /// CONNECT 隧道终止数；reason 是固定枚举字符串，不接受动态错误详情。
@@ -356,6 +358,7 @@ impl MetricsRegistry {
             sink_up: DashMap::new(),
             sink_failures: DashMap::new(),
             sink_last_ok: DashMap::new(),
+            sink_ack_failures: AtomicU64::new(0),
             connect_tunnels_established: DashMap::new(),
             connect_tunnel_terminated: DashMap::new(),
             connect_tunnel_duration_ms: AtomicU64::new(0),

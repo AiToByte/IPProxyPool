@@ -87,7 +87,7 @@ pub(crate) async fn setup_gateway() -> Server {
         let (required_dependency_ready, optional_dependencies_ready) =
             health::redis_dependency_facts(false, redis_conn.is_some());
         runtime_health.set_required_dependency_ready(required_dependency_ready);
-        runtime_health.set_optional_dependencies_ready(optional_dependencies_ready);
+        runtime_health.set_redis_monitor_ready(optional_dependencies_ready);
         let redis_health_client = redis_client.clone();
         let redis_health_state = runtime_health.clone();
         tokio::spawn(async move {
@@ -98,7 +98,7 @@ pub(crate) async fn setup_gateway() -> Server {
     // 2a. OPT-2 API Key 环境门：D3 起默认开启（`REQUIRE_API_KEY=0` 显式关闭）。
     // 开启后，未带 `X-API-Key` 头的请求在网关入口直接 403（见 gateway.rs）；
     // 本机开发用默认 Key `default_key`（启动即注册宽限额，见 OPERATION/USAGE）。
-    let require_api_key = std::env::var("REQUIRE_API_KEY").as_deref() != Ok("0");
+    let require_api_key = startup.require_api_key;
     if require_api_key {
         log::info!(
             "[OPT-2] API key gate ON (default since D3), missing X-API-Key requests get 403"
@@ -162,6 +162,7 @@ pub(crate) async fn setup_gateway() -> Server {
             receiver: rx,
             dropped: telemetry_dropped,
             shards: redis_stream_shards,
+            health: runtime_health.clone(),
         },
         &shutdown_tx,
     );
@@ -173,7 +174,14 @@ pub(crate) async fn setup_gateway() -> Server {
         shutdown_tx.subscribe(),
     );
 
-    workers::start_warehouse(&router, &metrics, redis_conn.as_ref(), &shutdown_tx).await;
+    workers::start_warehouse(
+        &router,
+        &metrics,
+        redis_conn.as_ref(),
+        &startup,
+        &shutdown_tx,
+    )
+    .await;
 
     let socks_bridge = workers::start_sweep(&router, &bandit_arms, &metrics, &shutdown_tx);
 

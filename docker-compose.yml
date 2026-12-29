@@ -30,7 +30,7 @@ services:
       - ./deploy/clickhouse:/docker-entrypoint-initdb.d:ro
     environment:
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-proxy}
-      CLICKHOUSE_PASSWORD: "${CLICKHOUSE_PASSWORD:-123456}"
+      CLICKHOUSE_PASSWORD: "${CLICKHOUSE_PASSWORD:?set CLICKHOUSE_PASSWORD}"
       CLICKHOUSE_DB: ${CLICKHOUSE_DB:-proxy}
     healthcheck:
       # OPT-R7 C1：探针从 `wget --spider` 改为 `clickhouse-client --query "SELECT 1"`。
@@ -45,7 +45,7 @@ services:
       # 顺带验证账号密码（比 wget 只探端口更严）。凭据取环境变量，不硬编码。
       test:
         - CMD-SHELL
-        - clickhouse-client --user "$${CLICKHOUSE_USER:-proxy}" --password "$${CLICKHOUSE_PASSWORD:-123456}" --query "SELECT 1" || exit 1
+        - clickhouse-client --user "$${CLICKHOUSE_USER:-proxy}" --password "$${CLICKHOUSE_PASSWORD}" --query "SELECT 1" || exit 1
       interval: 5s
       timeout: 5s
       retries: 20
@@ -100,7 +100,7 @@ services:
       - "127.0.0.1:3000:3000"
     environment:
       GF_SECURITY_ADMIN_USER: ${GF_SECURITY_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD:-change-me-in-prod}
+      GF_SECURITY_ADMIN_PASSWORD: "${GF_SECURITY_ADMIN_PASSWORD:?set GF_SECURITY_ADMIN_PASSWORD}"
     volumes:
       - grafana-data:/var/lib/grafana
       # Grafana provisioning-as-code: datasource + dashboard auto-load on boot
@@ -125,12 +125,15 @@ services:
       - "127.0.0.1:9091:9091"
       - "127.0.0.1:9092:9092"
     environment:
-      # D3：与宿主缺省一致，门默认开启（本地开发带 default_key 头）。
+      APP_ENV: "production"
+      API_KEY: "${API_KEY:?set a strong API_KEY for the gateway profile}"
+      ADMIN_API_KEY: "${ADMIN_API_KEY:?set a strong ADMIN_API_KEY for the gateway profile}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?set a strong REDIS_PASSWORD for the gateway profile}"
+      CLICKHOUSE_PASSWORD: "${CLICKHOUSE_PASSWORD:?set a strong CLICKHOUSE_PASSWORD for the gateway profile}"
       REQUIRE_API_KEY: "1"
-      REDIS_URL: "redis://:${REDIS_PASSWORD:-123456}@redis:6379/"
+      REDIS_URL: "redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/"
       CLICKHOUSE_URL: "http://clickhouse:8123"
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-proxy}
-      CLICKHOUSE_PASSWORD: "${CLICKHOUSE_PASSWORD:-123456}"
       CLICKHOUSE_DB: ${CLICKHOUSE_DB:-proxy}
       # 容器内必须绑 0.0.0.0（D3 起宿主缺省已收 127.0.0.1，此处两者均显式覆写）。
       GATEWAY_ADDR: "0.0.0.0:8916"
@@ -138,10 +141,6 @@ services:
       # 步骤 52：Admin API。容器内若沿用缺省 127.0.0.1:9092，宿主端口映射
       # 打到的是容器回环之外的地址，**连不上**；必须显式绑 0.0.0.0。
       ADMIN_ADDR: "0.0.0.0:9092"
-      # 缺省值是开发用占位符（与 GF_SECURITY_ADMIN_PASSWORD 同口径）：
-      # 任何能访问宿主 127.0.0.1:9092 的本地进程都能改节点表。生产请用
-      # .env 覆盖为强随机值；留空则 fail-closed（所有 Admin 请求 401）。
-      ADMIN_API_KEY: "${ADMIN_API_KEY:-change-me-admin-key}"
       # 托管节点持久化。命名卷跨 recreate/down-up 保留；免费池 free-* 与
       # TEST_POOL_NODES 不写此文件。文件含上游代理凭据（Unix 0600）。
       NODES_FILE: "/app/data/nodes.json"

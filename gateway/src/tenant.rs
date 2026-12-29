@@ -10,6 +10,7 @@ use governor::clock::DefaultClock;
 use governor::state::{InMemoryState, NotKeyed};
 use governor::{Quota, RateLimiter};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::num::NonZeroU32;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
@@ -230,7 +231,7 @@ pub fn is_loopback_listen(listen: &str) -> bool {
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct TenantSummary {
     pub tenant_id: String,
-    pub api_key: String,
+    pub key_id: String,
     pub is_active: bool,
     pub qps: u32,
     pub max_concurrency: usize,
@@ -243,13 +244,41 @@ pub struct TenantSummary {
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct TenantDetail {
     pub tenant_id: String,
-    pub api_key: String,
+    pub key_id: String,
     pub is_active: bool,
     pub qps: u32,
     pub max_concurrency: usize,
     pub in_flight: usize,
     pub total_bytes: u64,
     pub balance_usd: f64,
+}
+
+fn tenant_key_id(api_key: &str) -> String {
+    let digest = Sha256::digest(api_key.as_bytes());
+    format!("tk_{}", hex_prefix(&digest, 12))
+}
+
+fn hex_prefix(bytes: &[u8], count: usize) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut result = String::with_capacity(count * 2);
+    for byte in bytes.iter().take(count) {
+        result.push(HEX[(byte >> 4) as usize] as char);
+        result.push(HEX[(byte & 0x0f) as usize] as char);
+    }
+    result
+}
+
+fn tenant_detail(account: &TenantAccount) -> TenantDetail {
+    TenantDetail {
+        tenant_id: account.tenant_id.clone(),
+        key_id: tenant_key_id(&account.api_key),
+        is_active: account.is_active.load(Ordering::Relaxed),
+        qps: account.qps,
+        max_concurrency: account.max_concurrency,
+        in_flight: account.in_flight.load(Ordering::Relaxed),
+        total_bytes: account.total_bytes.load(Ordering::Relaxed),
+        balance_usd: account.balance_usd.load(Ordering::Relaxed),
+    }
 }
 
 impl TenantManager {
@@ -433,7 +462,7 @@ impl TenantManager {
                 let acc = entry.value();
                 TenantSummary {
                     tenant_id: acc.tenant_id.clone(),
-                    api_key: acc.api_key.clone(),
+                    key_id: tenant_key_id(&acc.api_key),
                     is_active: acc.is_active.load(Ordering::Relaxed),
                     qps: acc.qps,
                     max_concurrency: acc.max_concurrency,
@@ -446,20 +475,34 @@ impl TenantManager {
     }
 
     /// Admin API：按 API Key 查询单个租户详情；不存在时返回 None。
-    pub fn tenant_detail(&self, api_key: &str) -> Option<TenantDetail> {
-        self.tenants.get(api_key).map(|entry| {
-            let acc = entry.value();
-            TenantDetail {
-                tenant_id: acc.tenant_id.clone(),
-                api_key: acc.api_key.clone(),
-                is_active: acc.is_active.load(Ordering::Relaxed),
-                qps: acc.qps,
-                max_concurrency: acc.max_concurrency,
-                in_flight: acc.in_flight.load(Ordering::Relaxed),
-                total_bytes: acc.total_bytes.load(Ordering::Relaxed),
-                balance_usd: acc.balance_usd.load(Ordering::Relaxed),
-            }
-        })
+    #[cfg(test)]
+    pub(crate) fn tenant_detail(&self, api_key: &str) -> Option<TenantDetail> {
+        self.tenants.get(api_key).map(|entry| tenant_detail(&entry))
+    }
+
+    /// Admin operations address tenants by their non-secret tenant ID.
+    pub fn tenant_detail_by_id(&self, tenant_id: &str) -> Option<TenantDetail> {
+        self.tenants
+            .iter()
+            .find(|entry| entry.value().tenant_id == tenant_id)
+            .map(|entry| tenant_detail(entry.value()))
+    }
+
+    fn api_key_for_tenant_id(&self, tenant_id: &str) -> Option<String> {
+        self.tenants
+            .iter()
+            .find(|entry| entry.value().tenant_id == tenant_id)
+            .map(|entry| entry.key().clone())
+    }
+
+    pub fn set_active_by_id(&self, tenant_id: &str, active: bool) -> bool {
+        self.api_key_for_tenant_id(tenant_id)
+            .is_some_and(|api_key| self.set_active(&api_key, active))
+    }
+
+    pub fn set_balance_by_id(&self, tenant_id: &str, balance_usd: f64) -> bool {
+        self.api_key_for_tenant_id(tenant_id)
+            .is_some_and(|api_key| self.set_balance(&api_key, balance_usd))
     }
 
     /// Auth + balance + QPS + concurrency gate. On success the caller owns one

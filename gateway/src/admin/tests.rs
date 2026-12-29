@@ -67,90 +67,60 @@ async fn audit_logging_capture_child() {
     let app = super::router(test_state(vec![], &["tenant-secret-P0", "tenant/secret"]));
     // 同一条真实审计链路覆盖成功、认证拒绝、租户不存在、未匹配和方法错误。
     let cases = [
+        ("GET", "tenant-0", true, 200, "/api/v1/tenants/{tenant_id}"),
         (
             "GET",
-            "tenant-secret-P0",
+            "tenant-%30",
             true,
             200,
-            "/api/v1/tenants/{api_key}",
+            "/api/v1/tenants/{tenant_id}",
         ),
+        ("GET", "tenant-1", true, 200, "/api/v1/tenants/{tenant_id}"),
         (
-            "GET",
-            "tenant-%73ecret-P0",
+            "PATCH",
+            "tenant-0/balance",
             true,
             200,
-            "/api/v1/tenants/{api_key}",
-        ),
-        (
-            "GET",
-            "tenant%2fsecret",
-            true,
-            200,
-            "/api/v1/tenants/{api_key}",
+            "/api/v1/tenants/{tenant_id}/balance",
         ),
         (
             "PATCH",
-            "tenant-secret-P0/balance",
+            "tenant-0/active",
             true,
             200,
-            "/api/v1/tenants/{api_key}/balance",
+            "/api/v1/tenants/{tenant_id}/active",
         ),
-        (
-            "PATCH",
-            "tenant-%73ecret-P0/active",
-            true,
-            200,
-            "/api/v1/tenants/{api_key}/active",
-        ),
+        ("GET", "tenant-0", false, 401, "/api/v1/tenants/{tenant_id}"),
         (
             "GET",
-            "tenant-secret-P0",
+            "tenant-%30",
             false,
             401,
-            "/api/v1/tenants/{api_key}",
-        ),
-        (
-            "GET",
-            "tenant-%73ecret-P0",
-            false,
-            401,
-            "/api/v1/tenants/{api_key}",
+            "/api/v1/tenants/{tenant_id}",
         ),
         (
             "GET",
             "missing-secret-P0",
             true,
             404,
-            "/api/v1/tenants/{api_key}",
+            "/api/v1/tenants/{tenant_id}",
         ),
         (
             "GET",
             "missing-%73ecret-P0",
             true,
             404,
-            "/api/v1/tenants/{api_key}",
+            "/api/v1/tenants/{tenant_id}",
         ),
         (
             "GET",
-            "tenant-secret-P0/unknown/tenant-secret-P0",
+            "tenant-1/unknown/tenant-secret-P0",
             true,
             404,
             "/[unmatched]",
         ),
-        (
-            "GET",
-            "tenant-%73ecret-P0/unknown",
-            false,
-            404,
-            "/[unmatched]",
-        ),
-        (
-            "POST",
-            "tenant-secret-P0",
-            true,
-            405,
-            "/api/v1/tenants/{api_key}",
-        ),
+        ("GET", "tenant-%30/unknown", false, 404, "/[unmatched]"),
+        ("POST", "tenant-0", true, 405, "/api/v1/tenants/{tenant_id}"),
     ];
     for (index, (method, tail, authenticated, status, path)) in cases.into_iter().enumerate() {
         // 查询参数和两种 Admin 认证头的值也不能进入日志。
@@ -192,10 +162,11 @@ async fn audit_logging_capture_child() {
         assert!(message.ends_with(&format!("ms, key={authenticated})")));
         for secret in [
             KEY,
+            "tenant-0",
+            "tenant-1",
+            "tenant-%30",
             "tenant-secret-P0",
-            "tenant-%73ecret-P0",
             "tenant/secret",
-            "tenant%2fsecret",
             "missing-secret-P0",
             "missing-%73ecret-P0",
             "query-secret-P0",
@@ -229,6 +200,31 @@ fn openapi_doc_builds() {
     assert!(
         item.delete.is_some(),
         "DELETE /api/v1/nodes/{{addr}} must be documented"
+    );
+    let tenant = doc
+        .paths
+        .paths
+        .get("/api/v1/tenants/{tenant_id}")
+        .expect("tenant detail path must use a non-secret identifier");
+    assert!(tenant.get.is_some());
+    let schemas = doc
+        .components
+        .as_ref()
+        .expect("OpenAPI components")
+        .schemas
+        .keys()
+        .cloned()
+        .collect::<Vec<_>>();
+    assert!(schemas.contains(&"TenantDetail".to_string()));
+    let openapi_json = serde_json::to_string(&doc).expect("serialize OpenAPI");
+    let tenant_schema = openapi_json
+        .split("\"TenantDetail\"")
+        .nth(1)
+        .expect("TenantDetail schema JSON");
+    let tenant_schema = tenant_schema.split("}\n}").next().unwrap_or(tenant_schema);
+    assert!(
+        tenant_schema.contains("tenant_id") && !tenant_schema.contains("api_key"),
+        "TenantDetail must expose tenant_id and omit api_key"
     );
 }
 
@@ -353,8 +349,8 @@ const KEY: &str = "test-key";
 
 fn test_state(nodes: Vec<ProxyNode>, tenants: &[&str]) -> AdminState {
     let mgr = TenantManager::new();
-    for key in tenants {
-        mgr.register_tenant("t", key, 10_000, 10_000, 1);
+    for (index, key) in tenants.iter().enumerate() {
+        mgr.register_tenant(&format!("tenant-{index}"), key, 10_000, 10_000, 1);
     }
     AdminState {
         router: Arc::new(RouterEngine::new(nodes.clone())),
@@ -484,22 +480,35 @@ async fn tenants_list_is_bare_array_and_balance_persists() {
     assert_eq!(status, StatusCode::OK);
     let arr = v.as_array().expect("/tenants 必须返回裸数组");
     assert_eq!(arr.len(), 1);
-    assert_eq!(arr[0]["api_key"], "tenant-key-1");
+    assert!(arr[0].get("api_key").is_none());
+    assert!(arr[0]["key_id"]
+        .as_str()
+        .is_some_and(|key| key.starts_with("tk_")));
+    assert_eq!(arr[0]["tenant_id"], "tenant-0");
 
-    // PATCH balance 3.5 → 200，body 即更新后的 detail。
+    // PATCH balance 3.5 → 200，body 即更新后的 detail；响应不能回显原始 Key。
+
     let (status, v) = send_json(
         app.clone(),
         "PATCH",
-        "/api/v1/tenants/tenant-key-1/balance",
+        "/api/v1/tenants/tenant-0/balance",
         Some(r#"{"balance_usd": 3.5}"#),
     )
     .await;
     assert_eq!(status, StatusCode::OK);
+    assert!(v["key_id"]
+        .as_str()
+        .is_some_and(|key| key.starts_with("tk_")));
     assert!((v["balance_usd"].as_f64().unwrap() - 3.5).abs() < 1e-9);
 
     // 回读：新值必须还在（落库修复的验收点）。
-    let (status, v) = send_json(app.clone(), "GET", "/api/v1/tenants/tenant-key-1", None).await;
+
+    let (status, v) = send_json(app.clone(), "GET", "/api/v1/tenants/tenant-0", None).await;
     assert_eq!(status, StatusCode::OK);
+    assert!(v.get("api_key").is_none());
+    assert!(v["key_id"]
+        .as_str()
+        .is_some_and(|key| key.starts_with("tk_")));
     assert!(
         (v["balance_usd"].as_f64().unwrap() - 3.5).abs() < 1e-9,
         "PATCH 后回读必须仍是 3.5"
@@ -509,7 +518,7 @@ async fn tenants_list_is_bare_array_and_balance_persists() {
     let (status, v) = send_json(
         app.clone(),
         "PATCH",
-        "/api/v1/tenants/ghost-key/balance",
+        "/api/v1/tenants/missing-tenant/balance",
         Some(r#"{"balance_usd": 1.0}"#),
     )
     .await;
@@ -521,7 +530,7 @@ async fn tenants_list_is_bare_array_and_balance_persists() {
     let (status, v) = send_json(
         app.clone(),
         "PATCH",
-        "/api/v1/tenants/tenant-key-1/balance",
+        "/api/v1/tenants/tenant-0/balance",
         Some("{oops"),
     )
     .await;
@@ -926,17 +935,17 @@ async fn tenant_mutations_are_rejected_after_drain_while_reads_remain_available(
         let (status, _) = send_json(
             app.clone(),
             "PATCH",
-            &format!("/api/v1/tenants/drain-key/{path}"),
+            &format!("/api/v1/tenants/tenant-0/{path}"),
             Some(body),
         )
         .await;
         assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     }
-    let detail = tenants.tenant_detail("drain-key").unwrap();
+    let detail = tenants.tenant_detail_by_id("tenant-0").unwrap();
     assert_eq!(detail.balance_usd, 100.0);
     assert!(detail.is_active);
     assert_eq!(
-        send_json(app, "GET", "/api/v1/tenants/drain-key", None)
+        send_json(app, "GET", "/api/v1/tenants/tenant-0", None)
             .await
             .0,
         StatusCode::OK

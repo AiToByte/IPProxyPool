@@ -124,6 +124,18 @@ FreePool 的人工禁用跨空轮次保留，直到重新启用或进程重启�
 | `connect/protocol.rs` | authority/request 解析、头部读取、HTTP 上游 CONNECT 握手与错误响应 | `ConnectTarget/ConnectRequest/parse_connect_authority/connect_http_upstream` |
 | `connect/relay.rs` | Metered 双向隧道 relay、半关闭和成功写入计量 | `RelayUsage/relay_metered` |
 
+### 1.9 `telemetry` 与 `ch_sink` 内部子模块（D5 职责拆分）
+
+父模块保留现有 facade 和调用路径；本次只迁移职责，不改变事件 wire format、队列/重试或 sink ack/reclaim 语义。压力/降级性能证据另立任务。
+
+| 子模块 | 职责 | 关键 API |
+|--------|------|----------|
+| `telemetry/event.rs` | TelemetryEvent schema 与时间戳助手 | `TelemetryEvent/now_unix_ms` |
+| `telemetry/publisher.rs` | 非阻塞事件发布与 channel drop 计数 | `TelemetryPublisher/emit` |
+| `telemetry/redis_worker.rs` | 批量序列化、Redis Stream XADD 与 flush 计数 | `TelemetryWorker/encode_batch` |
+| `ch_sink/classify.rs` | Stream entry 解析、SeenIds 去重和分类常量 | `parse_entry/SeenIds/advance_reclaim_cursor` |
+| `ch_sink/worker.rs` | Redis reclaim/read、ClickHouse pump、ack/hold 与 health feedback | `ChSinkWorker/pump_once` |
+
 ### 1.8 `node_registry` 内部子模块（D3 持久化职责拆分）
 
 `node_registry.rs` 保留注册表 facade、读改写串行化和 Router apply 编排；文件 schema、原子写入、恢复与字段校验归入私有 storage 子模块，外部路径不变。
@@ -400,6 +412,18 @@ survives empty refreshes until explicit re-enable or process restart.
 |-----------|----------------|----------|
 | `connect/protocol.rs` | Authority/request parsing, header reads, HTTP upstream CONNECT handshake and error responses | `ConnectTarget/ConnectRequest/parse_connect_authority/connect_http_upstream` |
 | `connect/relay.rs` | Metered bidirectional tunnel relay, half-close, and successful-write accounting | `RelayUsage/relay_metered` |
+
+### 1.9 `telemetry` and `ch_sink` internal submodules (D5 responsibility split)
+
+Parent modules retain their existing facades and call paths; this moves responsibilities only and does not change event wire format, queue/retry, or sink ack/reclaim semantics. Pressure/degradation performance evidence is a separate task.
+
+| Submodule | Responsibility | Key APIs |
+|-----------|----------------|----------|
+| `telemetry/event.rs` | TelemetryEvent schema and timestamp helper | `TelemetryEvent/now_unix_ms` |
+| `telemetry/publisher.rs` | Non-blocking event publication and channel-drop accounting | `TelemetryPublisher/emit` |
+| `telemetry/redis_worker.rs` | Batch encoding, Redis Stream XADD, and flush-drop accounting | `TelemetryWorker/encode_batch` |
+| `ch_sink/classify.rs` | Stream-entry parsing, SeenIds deduplication, and classification constants | `parse_entry/SeenIds/advance_reclaim_cursor` |
+| `ch_sink/worker.rs` | Redis reclaim/read, ClickHouse pumping, ack/hold, and health feedback | `ChSinkWorker/pump_once` |
 
 ### 1.8 `node_registry` internal submodules (D3 persistence responsibility split)
 

@@ -47,7 +47,7 @@ export interface NodeQuarantineRequest {
 
 export interface TenantSummary {
   tenant_id: string;
-  api_key: string;
+  key_id: string;
   is_active: boolean;
   qps: number;
   max_concurrency: number;
@@ -246,24 +246,24 @@ export class AdminApiClient {
     return data;
   }
 
-  async getTenant(apiKey: string): Promise<TenantDetail> {
+  async getTenant(tenantId: string): Promise<TenantDetail> {
     const { data } = await this.client.get<TenantDetail>(
-      `/tenants/${encodeURIComponent(apiKey)}`,
+      `/tenants/${encodeURIComponent(tenantId)}`,
     );
     return data;
   }
 
-  async patchTenantBalance(apiKey: string, balance_usd: number): Promise<TenantDetail> {
+  async patchTenantBalance(tenantId: string, balance_usd: number): Promise<TenantDetail> {
     const { data } = await this.client.patch<TenantDetail>(
-      `/tenants/${encodeURIComponent(apiKey)}/balance`,
+      `/tenants/${encodeURIComponent(tenantId)}/balance`,
       { balance_usd },
     );
     return data;
   }
 
-  async patchTenantActive(apiKey: string, active: boolean): Promise<TenantDetail> {
+  async patchTenantActive(tenantId: string, active: boolean): Promise<TenantDetail> {
     const { data } = await this.client.patch<TenantDetail>(
-      `/tenants/${encodeURIComponent(apiKey)}/active`,
+      `/tenants/${encodeURIComponent(tenantId)}/active`,
       { active },
     );
     return data;

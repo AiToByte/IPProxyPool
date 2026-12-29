@@ -369,6 +369,12 @@ impl MetricsRegistry {
                 "telemetry_sink_failures_total{{backend=\"{b}\"}} {v}\n"
             ));
         }
+        out.push_str("# HELP telemetry_sink_ack_failures_total Redis Stream ACK operations that failed or acknowledged fewer entries than requested.\n");
+        out.push_str("# TYPE telemetry_sink_ack_failures_total counter\n");
+        out.push_str(&format!(
+            "telemetry_sink_ack_failures_total {}\n",
+            self.sink_ack_failures.load(Ordering::Relaxed)
+        ));
         out.push_str(
             "# HELP telemetry_sink_last_ok_unixtime_seconds Unix time of last successful sink write (0 = never).\n",
         );

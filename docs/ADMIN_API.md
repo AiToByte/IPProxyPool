@@ -191,17 +191,17 @@ OpenAPI 3.1 文档由 `utoipa` 自动生成，可在 `GET /api/v1/openapi.json` 
 
 ---
 
-### GET `/api/v1/tenants/{api_key}` — 租户详情
+### GET `/api/v1/tenants/{tenant_id}` — 租户详情
 
-**路径参数**：`api_key` = 租户 API Key
+**路径参数**：`tenant_id` = 非敏感租户 ID。响应不包含租户 API Key。
 
 **响应**：`TenantDetail`，未找到返回 `404`。
 
 ---
 
-### PATCH `/api/v1/tenants/{api_key}/balance` — 修改租户余额 (USD)
+### PATCH `/api/v1/tenants/{tenant_id}/balance` — 修改租户余额 (USD)
 
-写入即生效（`AtomicF64` 原子写）：欠费门（`balance <= 0` 拒付）下一帧读取即见新值，无需重启。
+写入即生效（`AtomicF64` 原子写）：欠费门（`balance <= 0` 拒付）下一帧读取即见新值，无需重启。使用非敏感 `tenant_id` 定位租户。
 
 **请求体**：
 ```json
@@ -216,7 +216,7 @@ OpenAPI 3.1 文档由 `utoipa` 自动生成，可在 `GET /api/v1/openapi.json` 
 
 ---
 
-### PATCH `/api/v1/tenants/{api_key}/active` — 启用/禁用租户
+### PATCH `/api/v1/tenants/{tenant_id}/active` — 启用/禁用租户
 
 **请求体**：
 ```json
@@ -311,10 +311,12 @@ OpenAPI 3.1 文档由 `utoipa` 自动生成，可在 `GET /api/v1/openapi.json` 
 
 ### TenantSummary / TenantDetail
 
+`TenantSummary` / `TenantDetail` 均不返回租户 API Key。详情、余额和启停操作使用非敏感 `tenant_id`；API Key 只用于数据面鉴权。
+
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | `tenant_id` | string | 租户 ID |
-| `api_key` | string | API Key |
+| `key_id` | string | 由租户 Key 派生的不可逆短 ID，不可用于鉴权 |
 | `is_active` | boolean | 是否启用 |
 | `qps` | integer | 限流 QPS |
 | `max_concurrency` | integer | 最大并发 |

@@ -14,9 +14,9 @@
 | 编译器 | `rustc 1.99.1 (58cf8f9c3 2026-10-13)` / MSVC `x86_64-pc-windows-msvc` |
 | 命令 | `cargo llvm-cov --locked --summary-only --json` |
 | 判定指标 | **行覆盖率**（regions/functions 受泛型单态化与内联决策影响，噪声大得多） |
-| 总体行覆盖率 | **78.98%**（16685 行中 13177 行被覆盖） |
-| 总体 region 覆盖率 | 78.95%（25104 中 19820 被覆盖） |
-| 总体函数覆盖率 | 81.74%（1709 中 1397 被覆盖） |
+| 总体行覆盖率 | **79.03%**（16742 行中 13232 行被覆盖） |
+| 总体 region 覆盖率 | 78.97%（25184 中 19889 被覆盖） |
+| 总体函数覆盖率 | 81.77%（1722 中 1408 被覆盖） |
 | 回退容差 | **1.0 个百分点**（见 §3） |
 
 ## 2. 逐模块覆盖率（按行覆盖率升序：最需要关注的在前）
@@ -36,62 +36,73 @@
 | `app/workers/sweep.rs` | 0.00% | 0.00% | 0.00% |
 | `app/workers/warehouse.rs` | 0.00% | 0.00% | 0.00% |
 | `gateway/socks.rs` | 5.62% | 3.35% | 11.11% |
+| `ch_sink/worker.rs` | 15.54% | 12.68% | 12.50% |
+| `telemetry/redis_worker.rs` | 26.96% | 12.58% | 14.29% |
 | `admin/handlers_ops.rs` | 31.11% | 31.40% | 33.33% |
-| `ch_sink.rs` | 36.28% | 38.04% | 40.91% |
+| `ch_sink.rs` | 38.05% | 39.86% | 38.71% |
 | `free_pool/worker.rs` | 41.20% | 40.31% | 53.12% |
 | `test_allocs.rs` | 45.45% | 53.33% | 80.00% |
 | `main.rs` | 47.62% | 40.00% | 25.00% |
-| `telemetry.rs` | 53.70% | 51.37% | 59.09% |
 | `gateway/hooks.rs` | 53.95% | 61.86% | 62.96% |
 | `circuit_breaker.rs` | 55.53% | 55.77% | 70.59% |
-| `analytics.rs` | 58.26% | 59.09% | 50.00% |
+| `analytics.rs` | 58.27% | 58.63% | 51.06% |
+| `telemetry.rs` | 67.72% | 70.16% | 72.73% |
+| `tenant/storage.rs` | 70.86% | 68.73% | 81.82% |
 | `startup_config.rs` | 73.20% | 72.91% | 82.61% |
 | `admin/handlers_tenant.rs` | 75.29% | 83.95% | 91.67% |
 | `app/workers/supervisor.rs` | 78.12% | 73.68% | 66.67% |
 | `free_pool/source_http.rs` | 79.17% | 74.58% | 80.00% |
 | `free_pool/schedule.rs` | 79.78% | 79.48% | 76.19% |
 | `free_pool/evidence.rs` | 80.00% | 74.47% | 80.00% |
+| `node_registry/storage.rs` | 81.00% | 85.19% | 65.00% |
 | `vendor_arbitrage.rs` | 81.51% | 81.73% | 70.97% |
-| `admin/dto.rs` | 82.05% | 82.50% | 75.00% |
-| `admin/handlers_node.rs` | 82.22% | 87.57% | 86.96% |
 | `geo.rs` | 82.89% | 79.75% | 83.33% |
-| `tenant.rs` | 83.93% | 85.42% | 89.88% |
+| `admin/handlers_node.rs` | 84.17% | 88.10% | 84.21% |
 | `bandit.rs` | 84.58% | 88.98% | 93.02% |
-| `node_registry.rs` | 87.92% | 90.09% | 86.59% |
+| `admin/dto.rs` | 86.11% | 76.92% | 75.00% |
+| `tenant.rs` | 87.86% | 90.67% | 94.23% |
+| `connect/protocol.rs` | 87.97% | 85.79% | 94.44% |
 | `socks_bridge.rs` | 88.94% | 89.43% | 86.54% |
+| `admin/node_commands.rs` | 89.53% | 91.30% | 86.67% |
 | `prober.rs` | 89.81% | 91.22% | 92.31% |
 | `app/config.rs` | 90.67% | 92.37% | 95.24% |
 | `metrics/record.rs` | 90.93% | 90.17% | 90.59% |
+| `node_registry.rs` | 91.50% | 92.48% | 93.55% |
 | `free_pool/sources.rs` | 92.18% | 92.59% | 93.22% |
+| `tenant/settlement.rs` | 92.68% | 93.75% | 88.89% |
 | `gateway/bandit.rs` | 93.20% | 94.31% | 85.00% |
 | `free_pool/merge.rs` | 93.26% | 95.49% | 100.00% |
 | `socks_handshake.rs` | 93.82% | 94.30% | 78.57% |
 | `pool.rs` | 94.28% | 95.18% | 88.57% |
 | `free_pool/verify.rs` | 94.71% | 91.23% | 100.00% |
-| `model.rs` | 95.12% | 94.74% | 90.00% |
 | `router/health.rs` | 95.20% | 95.19% | 90.48% |
 | `free_pool/mod.rs` | 95.31% | 90.73% | 88.24% |
 | `free_pool/registry.rs` | 95.43% | 94.12% | 95.92% |
 | `router/quarantine.rs` | 95.51% | 95.07% | 93.75% |
 | `router/node_mgmt.rs` | 95.63% | 94.32% | 83.33% |
-| `connect.rs` | 95.93% | 95.66% | 96.10% |
 | `gateway/mod.rs` | 96.25% | 96.52% | 100.00% |
-| `router.rs` | 96.30% | 91.67% | 100.00% |
+| `model.rs` | 96.34% | 96.84% | 90.00% |
 | `shutdown.rs` | 96.34% | 92.59% | 100.00% |
+| `router.rs` | 96.43% | 91.89% | 100.00% |
+| `connect.rs` | 96.75% | 97.14% | 95.93% |
 | `admin/mw.rs` | 96.77% | 96.88% | 100.00% |
 | `metrics/mod.rs` | 96.77% | 96.53% | 92.86% |
 | `redis_shard.rs` | 97.41% | 98.35% | 100.00% |
 | `free_pool/catalog.rs` | 97.47% | 91.43% | 82.35% |
 | `metrics/render.rs` | 97.93% | 98.17% | 97.22% |
 | `health.rs` | 97.98% | 98.17% | 100.00% |
+| `connect/relay.rs` | 98.29% | 95.49% | 100.00% |
 | `gateway/upstream.rs` | 98.31% | 98.78% | 100.00% |
 | `router/select.rs` | 98.31% | 96.35% | 100.00% |
 | `admin/mod.rs` | 100.00% | 100.00% | 100.00% |
+| `ch_sink/classify.rs` | 100.00% | 98.44% | 100.00% |
 | `fingerprint.rs` | 100.00% | 100.00% | 100.00% |
 | `gateway/policy.rs` | 100.00% | 100.00% | 100.00% |
 | `janitor.rs` | 100.00% | 100.00% | 100.00% |
 | `net_connector.rs` | 100.00% | 100.00% | 100.00% |
 | `router/buckets.rs` | 100.00% | 100.00% | 100.00% |
+| `telemetry/event.rs` | 100.00% | 100.00% | 100.00% |
+| `telemetry/publisher.rs` | 100.00% | 100.00% | 100.00% |
 
 ## 3. 为什么是「只卡回退、不卡达标」
 

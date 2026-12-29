@@ -35,8 +35,8 @@
 | D2 | protocol 与 relay 内部职责已拆分；Windows CONNECT 定向测试 28/28、全量串行测试 526 passed / 11 ignored、Redis 启动集成 11/11、严格 Clippy、fmt 与组件文档门通过；R2 性能仍 inconclusive 且未放行 | facade、半关闭、预读、错误映射、计量与 lifecycle guard 保持原契约 |
 | D3 | R1, D1 接口约定 | Admin 节点命令适配层 + `NodeRegistry` 私有 storage 子模块；仅内部职责迁移 | 管理契约兼容；落盘失败不发布；apply 失败尽力回滚；调权尊重禁用 | 命令适配与存储模块迁移 |
 | D4 | R1, R2 | FreePool 探测与发布证据 | 完整来源集合、FullCheck 时间、发布代号和伪名化记录；目标网络对照另行采集 | 证据投影 |
-| D5 | G5 | 遥测事件、发布、存储适配与健康反馈分层 | 压力与降级下请求延迟稳定；事件兼容；记录丢弃与积压 | 单个消费者或适配器 |
-| D6 | D3 API 契约 | 管理 UI 领域边界和 OpenAPI 校验 | 前端构建与关键交互测试 | 单个 UI 功能模块 |
+| D5 | 实现和本地行为验证完成（2026-12-27）；压力/降级性能证据另立任务 | 遥测事件、publisher、Redis worker 与 ClickHouse sink 分层；仅职责迁移，不改变 wire/queue/ack/retry/health 语义 | Windows 全量串行测试 526 passed / 11 ignored、Redis startup 11/11、严格 Clippy、fmt、组件文档门、覆盖率回退门和 Admin build 通过；独立 review 完成后关闭 | facade、event/publisher/Redis worker、ClickHouse classify/worker 拆分 |
+| D6 | D3 API 契约；D6 范围评审已批准（2026-12-28） | 仅做 Admin Nodes 页面垂直切片与 OpenAPI/UI 调用契约校验，不引入代码生成或企业控制面能力 | UI 客户端 17 个操作必须对应后端 utoipa 路径；前端类型检查与生产构建通过；不代表 T1 放行 | `tools/check_admin_openapi_contract.py` + `web/admin/src/pages/nodes.tsx` |
 | P1 | R2, D3, D4, D5, D6 | 按权限、故障域和资源证据决定是否拆进程 | 分进程前完成容量、降级、回滚演练 | 部署拓扑独立变更 |
 
 ## 验证与风险
@@ -270,6 +270,17 @@ Redis 可用，复用原版客户端分段方法与 CPU 绑定，连续四次启
 | 4 | 804.14 | 6.878 |
 
 同镜像最高值相对最低值的差幅为吞吐 7.86% 和 P99 43.74%，分别大于 3% 和 5% 的门槛。这些读数描述本轮环境在同一个版本下的波动，不用于扣减版本差幅。两版分段诊断尚未把先前超限归因到路由实现；本轮没有修改生产代码。G5/R1 维持待放行，D1 仍等待 G5。在更稳定的 Linux 环境先运行同镜像对照以检查测量能否区分门槛，再按原门槛比较版本。原始同镜像结果在 `gateway/target/ipp-g5-aa-1220/`，本轮诊断容器均已清理。
+
+## D5 范围评审决议（2026-12-27）
+
+- **用户决策**：D5 同时包含 telemetry event/publisher/Redis worker 与 ClickHouse sink 的内部模块拆分；本轮不纳入压力/降级性能证据，性能证据另立任务。
+- **结构范围**：`telemetry.rs` 拆为 `telemetry/mod.rs` facade、`event.rs`、`publisher.rs`、`redis_worker.rs`，保持 `crate::telemetry::{TelemetryEvent, TelemetryPublisher, TelemetryWorker, ...}` 现有路径。`ch_sink.rs` 拆为 facade 与内部模块，优先分离纯解析/分类/SeenIds 和 Redis/ClickHouse pump；保留 `crate::ch_sink` 现有调用路径。
+- **必须保持**：事件 JSON/serde defaults、event/trace ID、`payload/domain/status` 字段；MPSC 容量 10000、batch 200、100ms flush、100ms 单次重试、XADD `*`、近似 MAXLEN 100000、单次 receiver 转移且不重启；channel drop 与 flush drop 分开计数；Redis/ClickHouse sink health 指标名称、标签、lazy sample、failure retention 和 last-success 语义不变。
+- **ClickHouse 交付语义**：poison/新鲜重复/空 legacy ID、reclaimed hold、有效行 ack 时点、insert 失败 hold/backoff、rows cap、stale consumer observation-only 行为均不改。不得在结构拆分中顺手改变 reclaim、ack、retry 或 schema。
+- **装配边界**：bootstrap 继续负责 channel/counter/MetricsRegistry 创建与 publisher 条件；`app/workers/redis.rs` 继续单次移交 receiver、有限监督且不重启 TelemetryWorker；warehouse 继续负责 ChSinkWorker 注册；metrics 模块继续拥有指标存储/渲染，telemetry/sink 只调用现有反馈接口。
+- **排除项**：不启用预留多 shard 行为；不改 Redis/ClickHouse schema、事件字段、stream/group 名称、退避/重试/背压、worker supervision、Admin/HTTP/CONNECT/tenant 生命周期；不把结构拆分结果写成 Linux 性能、容量或 T1 生产可信度证据。R2 degraded CONNECT 仍 inconclusive。
+- **实施顺序**：冻结 telemetry/ch_sink 定向测试；先拆 telemetry event/publisher/worker 并保持 facade，再拆 ch_sink pure classification 与 pump；每切片运行定向测试，最后全量 Rust、fmt、严格 Clippy、Admin build、组件文档与覆盖率防回退门禁。真实 Redis/ClickHouse ignored 测试若无隔离依赖，只记录未运行，不冒充通过。
+- **工作区边界**：本次范围评审只改计划文件；后续实现不得碰已提交 D3、R2 历史记录或无关未跟踪文件；未单独要求前不提交、不推送。
 
 ## D3 范围评审决议（2026-12-26）
 

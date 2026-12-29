@@ -323,9 +323,19 @@ fn sink_health_is_lazy_per_backend() {
     );
     assert!(!r.contains("telemetry_sink_failures_total{backend="));
     assert!(!r.contains("telemetry_sink_last_ok_unixtime_seconds{backend="));
+    assert!(r.contains("telemetry_sink_ack_failures_total 0"));
 }
 
-/// OPT-R15：失败→成功 的状态机与失败计数、last_ok 刷新。
+#[test]
+fn sink_ack_failures_have_a_separate_counter() {
+    let metrics = MetricsRegistry::new();
+    metrics.note_sink_ack_failure();
+    metrics.note_sink_ack_failure();
+    assert!(metrics
+        .render()
+        .contains("telemetry_sink_ack_failures_total 2"));
+}
+
 ///
 /// 覆盖这次要修的真问题：鉴权/连通性失败时遥测**静默丢光**，而
 /// `telemetry_dropped_total` 只说"丢了多少"、不说"哪一级丢了、还通不通"。
@@ -656,7 +666,7 @@ fn populated_registry() -> MetricsRegistry {
     m.note_breaker_trigger(502);
     m.note_bandit_exploration();
     m.set_quarantine_domains(2);
-    // 遥测管道（mark_sink_failed 只自增计数，不写时间）
+    // 遥测管道（sink write failure counter）
     m.mark_sink_failed("clickhouse");
     m.note_supervisor_restart("sink");
     m.sample_full_log(200);
@@ -902,6 +912,9 @@ telemetry_sink_up{backend="clickhouse"} 0
 # HELP telemetry_sink_failures_total Telemetry sink write attempts that failed.
 # TYPE telemetry_sink_failures_total counter
 telemetry_sink_failures_total{backend="clickhouse"} 1
+# HELP telemetry_sink_ack_failures_total Redis Stream ACK operations that failed or acknowledged fewer entries than requested.
+# TYPE telemetry_sink_ack_failures_total counter
+telemetry_sink_ack_failures_total 0
 # HELP telemetry_sink_last_ok_unixtime_seconds Unix time of last successful sink write (0 = never).
 # TYPE telemetry_sink_last_ok_unixtime_seconds gauge
 telemetry_sink_last_ok_unixtime_seconds{backend="clickhouse"} 0

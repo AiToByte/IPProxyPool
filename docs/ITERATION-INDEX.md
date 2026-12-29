@@ -7,7 +7,8 @@
 
 | 文档 | 职责 | 当前状态 |
 |---|---|---|
-| [`WORLD-CLASS-ASSESSMENT.md`](WORLD-CLASS-ASSESSMENT.md) | 当前能力、世界级同类对比、差距、证据和主张边界 | 当前工作树评估；工作区能力不等同于已发布能力 |
+| [`PROJECT-CURRENT-STATE-AND-INDUSTRY-GAP-2026-12-29.md`](PROJECT-CURRENT-STATE-AND-INDUSTRY-GAP-2026-12-29.md) | 2026-12-29 当前工作树能力、强项、顶级同类差距、证据等级与路线 | 最新综合快照；不替代权威测试/覆盖率/性能基线 |
+| [`WORLD-CLASS-ASSESSMENT.md`](WORLD-CLASS-ASSESSMENT.md) | 较早能力与世界级同类对比、差距、证据和主张边界 | 2026-11 历史评估快照；工作区能力不等同于已发布能力 |
 | [`ROADMAP-FOUR-TRACKS.md`](ROADMAP-FOUR-TRACKS.md) | 生产可信化、企业控制面、协议接入、智能路由 2.0 的依赖与退出门 | 路线草案；逐阶段批准 |
 | [`2026年11月11日-生产可信化下一轮实施计划.md`](../plan/2026年11月11日-生产可信化下一轮实施计划.md) | T1 下一轮逐项 RED/GREEN/live/review/rollback 计划 | DRAFT / 待事实核对与用户批准 |
 | [`CAPABILITY-AUDIT.md`](CAPABILITY-AUDIT.md) | 历史能力复核与既有取证记录 | 含撰写时历史快照；以质量/性能专用基线为准 |

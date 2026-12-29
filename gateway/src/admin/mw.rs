@@ -37,13 +37,13 @@ pub(super) fn audit_path(path: &str) -> &'static str {
                 segments.next(),
             ) {
                 (Some("tenants"), Some(key), None, None) if !key.is_empty() => {
-                    "/api/v1/tenants/{api_key}"
+                    "/api/v1/tenants/{tenant_id}"
                 }
                 (Some("tenants"), Some(key), Some("balance"), None) if !key.is_empty() => {
-                    "/api/v1/tenants/{api_key}/balance"
+                    "/api/v1/tenants/{tenant_id}/balance"
                 }
                 (Some("tenants"), Some(key), Some("active"), None) if !key.is_empty() => {
-                    "/api/v1/tenants/{api_key}/active"
+                    "/api/v1/tenants/{tenant_id}/active"
                 }
                 (Some("nodes"), Some(addr), None, None) if !addr.is_empty() => {
                     "/api/v1/nodes/{addr}"

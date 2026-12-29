@@ -47,6 +47,6 @@ pub(in crate::app) async fn monitor_redis_health(
         let (required_ready, optional_ready) =
             health::redis_dependency_facts(tenant_store_requires_redis, redis_available);
         health.set_required_dependency_ready(required_ready);
-        health.set_optional_dependencies_ready(optional_ready);
+        health.set_redis_monitor_ready(optional_ready);
     }
 }

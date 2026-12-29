@@ -254,13 +254,13 @@ fn build_router_with(
         )
         // 租户管理
         .route("/tenants", get(list_tenants_handler))
-        .route("/tenants/:api_key", get(get_tenant_handler))
+        .route("/tenants/:tenant_id", get(get_tenant_handler))
         .route(
-            "/tenants/:api_key/balance",
+            "/tenants/:tenant_id/balance",
             patch(patch_tenant_balance_handler),
         )
         .route(
-            "/tenants/:api_key/active",
+            "/tenants/:tenant_id/active",
             patch(patch_tenant_active_handler),
         )
         // 免费池供给看板

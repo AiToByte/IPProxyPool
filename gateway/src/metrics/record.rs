@@ -368,7 +368,10 @@ impl MetricsRegistry {
             .or_insert_with(|| AtomicU64::new(0));
     }
 
-    /// FreePool 源站抓取产出累加（worker 每轮按 source 聚合计数；零产出源不记，
+    pub fn note_sink_ack_failure(&self) {
+        self.sink_ack_failures.fetch_add(1, Ordering::Relaxed);
+    }
+
     /// 其熔断由 suspend gauge 可见）。
     pub fn note_free_source_yield(&self, source: &str, n: u64) {
         self.free_source_yield

@@ -569,6 +569,7 @@ multibulk length` **看着像 ClickHouse 错误，其实是 Redis 协议错误**
 |---|---|
 | `telemetry_sink_up{backend}` | 最近一次写入尝试成功=1／失败=0 |
 | `telemetry_sink_failures_total{backend}` | 写入失败次数（累计故障史，恢复后**不**清零） |
+| `telemetry_sink_ack_failures_total` | Redis Stream ACK 操作失败或确认数少于请求数的次数；消息可能重投，ClickHouse 已插入的数据可能重复 |
 | `telemetry_sink_last_ok_unixtime_seconds{backend}` | 最近一次**成功**写入的 Unix 秒；`0` = 试过但从未成功 |
 | `telemetry_dropped_total` | 因落地失败而丢弃的事件数（原有指标） |
 
